@@ -1,110 +1,117 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import DocumentUploadCard from '../../../components/DocumentUploadCard';
 import WizardStepLayout from '../../../components/WizardStepLayout';
+import { L101_PERMIT_ELEMENTS } from '../../../constants/l101';
 import { DOCUMENT_OPTIONS } from '../../../constants/seedData';
 import { useWizardGuard } from '../../../hooks/useWizardGuard';
+import { useWizardNext } from '../../../hooks/useWizardNext';
 import { useJobStore } from '../../../store/jobStore';
-import type { DocumentStatus, DocumentType } from '../../../types';
+import type { DocumentType } from '../../../types';
 import { getPrevStepId, getStepNumber, jobStepPath } from '../../../utils/wizard';
 
-const STATUS_OPTIONS: { id: DocumentStatus; label: string }[] = [
-  { id: 'not-started', label: 'Not started' },
-  { id: 'submitted', label: 'Submitted' },
-  { id: 'accepted', label: 'Accepted' },
-];
+const STEP_ID = 'documents';
 
 export default function DocumentsScreen() {
-  const { id, job, readOnly } = useWizardGuard('documents');
+  const { id, job, readOnly } = useWizardGuard(STEP_ID);
   const updateDocument = useJobStore((s) => s.updateDocument);
-  const setCurrentStep = useJobStore((s) => s.setCurrentStep);
+  const mockSubmitAllDocuments = useJobStore((s) => s.mockSubmitAllDocuments);
+  const { goNext, error } = useWizardNext(STEP_ID);
 
   if (!job) return null;
 
-  const submittedCount = job.documents.filter((d) => d.status !== 'not-started').length;
+  const uploadedCount = job.documents.filter((d) => d.uploadedFileName).length;
+  const acceptedCount = job.documents.filter((d) => d.status === 'accepted').length;
+  const pendingCount = job.documents.filter((d) => d.status === 'submitted').length;
 
   const handleNext = () => {
-    setCurrentStep(id, 'competence');
-    router.push(jobStepPath(id, 'competence'));
+    goNext();
   };
 
   const handleBack = () => {
-    const prev = getPrevStepId('documents');
+    const prev = getPrevStepId(STEP_ID);
     if (prev) router.push(jobStepPath(id, prev));
   };
 
   return (
     <WizardStepLayout
-      title="Document Submission"
-      stepNumber={getStepNumber('documents')}
+      title="Safe System of Work"
+      stepNumber={getStepNumber(STEP_ID)}
       readOnly={readOnly}
       onBack={handleBack}
       onNext={handleNext}
     >
-      <Text style={styles.summary}>
-        {submittedCount} of {job.documents.length} documents submitted or accepted
+      <Text style={styles.hint}>
+        L101 para 80: the safe system of work should be in writing. Upload each item, then tap
+        Upload each item, then tap Send to approve. With an approver email, status becomes Pending
+        (amber); without, Accepted (green).
       </Text>
 
-      {DOCUMENT_OPTIONS.map((opt) => {
-        const doc = job.documents.find((d) => d.type === opt.id);
-        if (!doc) return null;
+      <Text style={styles.summary}>
+        {uploadedCount} of {job.documents.length} uploaded · {acceptedCount} accepted ·{' '}
+        {pendingCount} pending approval
+      </Text>
+
+      {!readOnly ? (
+        <Pressable style={styles.mockBtn} onPress={() => mockSubmitAllDocuments(id)}>
+          <Text style={styles.mockBtnText}>Mock submit all</Text>
+        </Pressable>
+      ) : null}
+
+      {L101_PERMIT_ELEMENTS.map((group) => {
+        const docsInGroup = DOCUMENT_OPTIONS.filter((opt) => group.documentTypes.includes(opt.id));
+        if (docsInGroup.length === 0) return null;
+
         return (
-          <View key={opt.id} style={styles.row}>
-            <Text style={styles.docLabel}>{opt.label}</Text>
-            <View style={styles.statusRow}>
-              {STATUS_OPTIONS.map((s) => (
-                <Pressable
-                  key={s.id}
-                  style={[styles.statusChip, doc.status === s.id && styles.statusChipActive]}
-                  onPress={() => !readOnly && updateDocument(id, opt.id as DocumentType, { status: s.id })}
-                  disabled={readOnly}
-                >
-                  <Text style={[styles.statusText, doc.status === s.id && styles.statusTextActive]}>
-                    {s.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextInput
-              style={styles.notes}
-              placeholder="Notes (optional)"
-              value={doc.notes}
-              onChangeText={(notes) => !readOnly && updateDocument(id, opt.id as DocumentType, { notes })}
-              editable={!readOnly}
-            />
+          <View key={group.id} style={styles.group}>
+            <Text style={styles.groupTitle}>
+              ({group.letter}) {group.label}
+            </Text>
+            {docsInGroup.map((opt) => {
+              const doc = job.documents.find((d) => d.type === opt.id);
+              if (!doc) return null;
+              return (
+                <DocumentUploadCard
+                  key={opt.id}
+                  label={opt.label}
+                  doc={doc}
+                  readOnly={readOnly}
+                  onNotesChange={(notes) =>
+                    updateDocument(id, opt.id as DocumentType, { notes })
+                  }
+                  onFileUpload={(patch) =>
+                    updateDocument(id, opt.id as DocumentType, patch)
+                  }
+                  onSubmit={(patch) =>
+                    updateDocument(id, opt.id as DocumentType, patch)
+                  }
+                />
+              );
+            })}
           </View>
         );
       })}
+
+      {error ? <Text style={styles.error}>{error}</Text> : null}
     </WizardStepLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: { fontSize: 14, color: '#666', marginBottom: 8 },
-  row: {
-    borderWidth: 1,
-    borderColor: '#eee',
-    borderRadius: 8,
-    padding: 12,
-    gap: 8,
-    marginBottom: 8,
-  },
-  docLabel: { fontSize: 14, fontWeight: '600', color: '#333' },
-  statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  statusChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
+  hint: { fontSize: 13, color: '#666', lineHeight: 18, marginBottom: 2 },
+  summary: { fontSize: 12, color: '#888', marginBottom: 6 },
+  group: { marginBottom: 12, gap: 8 },
+  groupTitle: { fontSize: 14, fontWeight: '700', color: '#1565c0', marginBottom: 2 },
+  mockBtn: {
+    backgroundColor: '#f5f5f5',
     borderWidth: 1,
     borderColor: '#ccc',
+    borderStyle: 'dashed',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 10,
   },
-  statusChipActive: { backgroundColor: '#0066cc', borderColor: '#0066cc' },
-  statusText: { fontSize: 12, color: '#555' },
-  statusTextActive: { color: '#fff' },
-  notes: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 6,
-    padding: 8,
-    fontSize: 13,
-  },
+  mockBtnText: { fontSize: 14, color: '#666', fontWeight: '600' },
+  error: { color: '#c00', fontSize: 14 },
 });

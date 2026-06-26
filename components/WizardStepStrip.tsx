@@ -1,5 +1,12 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TOTAL_WIZARD_STEPS } from '../utils/wizard';
+import { WIZARD_STEPS } from '../constants/seedData';
+import { useJob } from '../hooks/useJob';
+import {
+  getStepDisplayColor,
+  getStepDisplayState,
+  getStepDisplayTextColor,
+  TOTAL_WIZARD_STEPS,
+} from '../utils/wizard';
 
 interface WizardStepStripProps {
   stepNumber: number;
@@ -10,6 +17,8 @@ export default function WizardStepStrip({
   stepNumber,
   totalSteps = TOTAL_WIZARD_STEPS,
 }: WizardStepStripProps) {
+  const job = useJob();
+
   return (
     <ScrollView
       horizontal
@@ -18,27 +27,17 @@ export default function WizardStepStrip({
     >
       {Array.from({ length: totalSteps }, (_, i) => {
         const n = i + 1;
+        const stepId = WIZARD_STEPS[i]?.id;
         const isCurrent = n === stepNumber;
-        const isDone = n < stepNumber;
+        const displayState =
+          job && stepId ? getStepDisplayState(job, stepId) : isCurrent ? 'current' : 'upcoming';
+        const state = isCurrent ? 'current' : displayState;
+        const bgColor = getStepDisplayColor(state);
+        const textColor = getStepDisplayTextColor(state);
+
         return (
-          <View
-            key={n}
-            style={[
-              styles.pill,
-              isDone && styles.pillDone,
-              isCurrent && styles.pillCurrent,
-              !isDone && !isCurrent && styles.pillUpcoming,
-            ]}
-          >
-            <Text
-              style={[
-                styles.pillText,
-                isDone && styles.pillTextDone,
-                isCurrent && styles.pillTextCurrent,
-              ]}
-            >
-              {n}
-            </Text>
+          <View key={n} style={[styles.pill, { backgroundColor: bgColor }]}>
+            <Text style={[styles.pillText, { color: textColor }]}>{n}</Text>
           </View>
         );
       })}
@@ -54,12 +53,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#f0f0f0',
   },
-  pillDone: { backgroundColor: '#e3f2fd' },
-  pillCurrent: { backgroundColor: '#0066cc' },
-  pillUpcoming: { backgroundColor: '#f5f5f5', borderWidth: 1, borderColor: '#ddd' },
-  pillText: { fontSize: 12, fontWeight: '600', color: '#999' },
-  pillTextDone: { color: '#0066cc' },
-  pillTextCurrent: { color: '#fff' },
+  pillText: { fontSize: 12, fontWeight: '700' },
 });

@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { HoldPointState, JobStatus, PermitStatus } from '../types';
 
 interface StatusBadgeProps {
-  status: JobStatus | PermitStatus | HoldPointState;
+  status: JobStatus | PermitStatus | HoldPointState | 'submitted' | 'accepted' | 'not-started';
 }
 
 const COLORS: Record<string, { bg: string; text: string }> = {
@@ -10,6 +10,7 @@ const COLORS: Record<string, { bg: string; text: string }> = {
   'normal-rams': { bg: '#e3f2fd', text: '#1565c0' },
   'no-entry': { bg: '#e8f5e9', text: '#2e7d32' },
   'in-progress': { bg: '#fff3e0', text: '#e65100' },
+  'under-review': { bg: '#fff8e1', text: '#f57f17' },
   'awaiting-approval': { bg: '#fff8e1', text: '#f57f17' },
   approved: { bg: '#e8f5e9', text: '#2e7d32' },
   active: { bg: '#c8e6c9', text: '#1b5e20' },

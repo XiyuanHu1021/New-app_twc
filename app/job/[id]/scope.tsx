@@ -2,39 +2,27 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MultiSelectChecklist from '../../../components/MultiSelectChecklist';
-import SingleSelectRadioGroup from '../../../components/SingleSelectRadioGroup';
 import WizardStepLayout from '../../../components/WizardStepLayout';
 import { WORK_SCOPE_OPTIONS } from '../../../constants/seedData';
 import { useWizardGuard } from '../../../hooks/useWizardGuard';
 import { useJobStore } from '../../../store/jobStore';
 import type { WorkScopeType } from '../../../types';
-import { getStepNumber, jobStepPath } from '../../../utils/wizard';
+import { advanceToNextStep, attemptWizardNext, getStepNumber } from '../../../utils/wizard';
 
-const CS_OPTIONS = [
-  { id: 'yes', label: 'Yes' },
-  { id: 'no', label: 'No' },
-  { id: 'unknown', label: 'Unknown' },
-];
+const STEP_ID = 'scope';
 
 export default function ScopeScreen() {
-  const { id, job, readOnly } = useWizardGuard('scope');
+  const { id, job, readOnly } = useWizardGuard(STEP_ID);
   const updateScope = useJobStore((s) => s.updateScope);
+  const recordStepProgress = useJobStore((s) => s.recordStepProgress);
   const setCurrentStep = useJobStore((s) => s.setCurrentStep);
 
   const [workTypes, setWorkTypes] = useState<WorkScopeType[]>([]);
-  const [csAnswer, setCsAnswer] = useState<string | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!job) return;
     setWorkTypes(job.scope.workTypes);
-    setCsAnswer(
-      job.scope.isConfinedSpace === null
-        ? null
-        : job.scope.isConfinedSpace
-          ? 'yes'
-          : 'no',
-    );
   }, [job?.id]);
 
   if (!job) {
@@ -50,37 +38,36 @@ export default function ScopeScreen() {
     updateScope(id, { workTypes: types });
   };
 
-  const handleConfinedSpaceSelect = (answer: string) => {
-    if (readOnly) return;
-
-    if (workTypes.length === 0) {
-      setError('Select at least one scope of work first.');
+  const handleNext = () => {
+    setError('');
+    if (readOnly) {
+      advanceToNextStep(id, STEP_ID, setCurrentStep);
       return;
     }
-
-    setError('');
-    setCsAnswer(answer);
-
-    const isConfinedSpace =
-      answer === 'yes' ? true : answer === 'no' ? false : null;
-
-    updateScope(id, {
-      workTypes,
-      isConfinedSpace,
-    });
-    setCurrentStep(id, 'scope-entry');
-    router.push(jobStepPath(id, 'scope-entry'));
+    updateScope(id, { workTypes });
+    const updatedJob = { ...job, scope: { ...job.scope, workTypes } };
+    const result = attemptWizardNext(
+      updatedJob,
+      id,
+      STEP_ID,
+      false,
+      recordStepProgress,
+      setCurrentStep,
+    );
+    if (!result.ok && result.error) setError(result.error);
   };
 
   return (
     <WizardStepLayout
       title="Scope of Work"
-      stepNumber={getStepNumber('scope')}
+      stepNumber={getStepNumber(STEP_ID)}
       readOnly={readOnly}
       onBack={() => router.push(`/job/${id}`)}
+      onNext={handleNext}
     >
       <Text style={styles.hint}>
-        Select the work scope, then answer the confined space question to continue.
+        Confirm the work to be done. Next you will follow HSE L101 Figure 1 to decide if the
+        area is a confined space under the Regulations.
       </Text>
 
       <MultiSelectChecklist
@@ -88,14 +75,6 @@ export default function ScopeScreen() {
         options={WORK_SCOPE_OPTIONS}
         selected={workTypes}
         onChange={(s) => persistWorkTypes(s as WorkScopeType[])}
-        disabled={readOnly}
-      />
-
-      <SingleSelectRadioGroup
-        title="Is this a confined space?"
-        options={CS_OPTIONS}
-        selected={csAnswer}
-        onChange={handleConfinedSpaceSelect}
         disabled={readOnly}
       />
 

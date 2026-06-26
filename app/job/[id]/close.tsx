@@ -2,22 +2,31 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import MultiSelectChecklist from '../../../components/MultiSelectChecklist';
+import SetupSignatureSection from '../../../components/SetupSignatureSection';
 import WizardStepLayout from '../../../components/WizardStepLayout';
 import { CLOSURE_CHECKLIST_OPTIONS } from '../../../constants/seedData';
 import type { ClosureChecklistKey } from '../../../constants/seedData';
+import { useCurrentUserName } from '../../../hooks/useCurrentUser';
 import { useWizardGuard } from '../../../hooks/useWizardGuard';
 import { useJobStore } from '../../../store/jobStore';
-import { getPrevStepId, getStepNumber } from '../../../utils/wizard';
+import { getPrevStepId, getStepIndex, getStepLeaveGateError, getStepNumber } from '../../../utils/wizard';
+
+const STEP_ID = 'close';
 
 export default function CloseScreen() {
   const { id, job, readOnly } = useWizardGuard('close');
+  const loggedInName = useCurrentUserName();
   const updateClosure = useJobStore((s) => s.updateClosure);
   const updateJob = useJobStore((s) => s.updateJob);
+  const recordStepProgress = useJobStore((s) => s.recordStepProgress);
   const [error, setError] = useState('');
 
   if (!job) return null;
 
   const closure = job.closure;
+  const allChecked = CLOSURE_CHECKLIST_OPTIONS.every(
+    (opt) => closure[opt.id as ClosureChecklistKey],
+  );
   const checked = CLOSURE_CHECKLIST_OPTIONS.filter(
     (opt) => closure[opt.id as ClosureChecklistKey],
   ).map((opt) => opt.id);
@@ -26,20 +35,32 @@ export default function CloseScreen() {
     updateClosure(id, { [key]: !closure[key] });
   };
 
+  const handleCloseBySignatureSubmit = () => {
+    const name = (closure.closedBy.trim() || loggedInName).trim();
+    if (!name || !closure.closedBySignatureAdded || !allChecked) return;
+    updateClosure(id, {
+      closedBy: name,
+      closedAt: new Date().toISOString(),
+    });
+  };
+
   const handleFinish = () => {
-    const allChecked = CLOSURE_CHECKLIST_OPTIONS.every(
-      (opt) => closure[opt.id as ClosureChecklistKey],
-    );
-    if (!allChecked) {
-      setError('Complete all closure checklist items.');
+    if (!job) return;
+    setError('');
+    const gateError = getStepLeaveGateError(job, STEP_ID);
+    if (gateError) {
+      setError(gateError);
       return;
     }
-    if (!closure.closedBy.trim()) {
-      setError('Enter the name of the person closing the permit.');
-      return;
-    }
-    updateClosure(id, { closedAt: new Date().toISOString() });
-    updateJob(id, { status: 'closed', permitStatus: 'closed', currentStep: 'close' });
+    recordStepProgress(id, STEP_ID, 'complete', getStepIndex(STEP_ID));
+    const now = closure.closedAt ?? new Date().toISOString();
+    updateClosure(id, { closedAt: now });
+    updateJob(id, {
+      status: 'closed',
+      permitStatus: 'closed',
+      currentStep: 'close',
+      completedAt: now,
+    });
     router.replace('/');
   };
 
@@ -50,13 +71,17 @@ export default function CloseScreen() {
 
   return (
     <WizardStepLayout
-      title="Close Permit & Handover"
-      stepNumber={getStepNumber('close')}
+      title="Cancel Permit & Handover"
+      stepNumber={getStepNumber(STEP_ID)}
       readOnly={readOnly}
       onBack={handleBack}
       onNext={readOnly ? undefined : handleFinish}
       nextLabel="Finish"
     >
+      <Text style={styles.hint}>
+        L101 para 140: the permit-to-work should be cancelled once operations have finished.
+      </Text>
+
       <MultiSelectChecklist
         title="Closure checklist"
         options={CLOSURE_CHECKLIST_OPTIONS}
@@ -85,14 +110,27 @@ export default function CloseScreen() {
         />
       </View>
 
-      <View>
-        <Text style={styles.label}>Closed by</Text>
-        <TextInput
-          style={styles.input}
-          value={closure.closedBy}
-          onChangeText={(closedBy) => !readOnly && updateClosure(id, { closedBy })}
-          editable={!readOnly}
-          placeholder="Full name"
+      <View
+        style={[
+          styles.signOffCard,
+          closure.closedAt ? styles.signOffCardComplete : null,
+        ]}
+      >
+        <SetupSignatureSection
+          title="Closed by"
+          signerName={closure.closedBy}
+          signedAt={closure.closedAt}
+          signatureAdded={Boolean(closure.closedBySignatureAdded)}
+          readOnly={readOnly}
+          onSignerNameChange={(closedBy) => updateClosure(id, { closedBy })}
+          onSignatureAdded={() => updateClosure(id, { closedBySignatureAdded: true })}
+          onSubmit={handleCloseBySignatureSubmit}
+          canSubmit={Boolean(
+            allChecked &&
+              (closure.closedBy.trim() || loggedInName) &&
+              closure.closedBySignatureAdded &&
+              !closure.closedAt,
+          )}
         />
       </View>
 
@@ -102,6 +140,7 @@ export default function CloseScreen() {
 }
 
 const styles = StyleSheet.create({
+  hint: { fontSize: 14, color: '#666', lineHeight: 20, marginBottom: 8 },
   label: { fontSize: 14, fontWeight: '600', color: '#333', marginBottom: 6 },
   notes: {
     borderWidth: 1,
@@ -111,12 +150,16 @@ const styles = StyleSheet.create({
     minHeight: 80,
     textAlignVertical: 'top',
   },
-  input: {
+  signOffCard: {
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: '#e0e0e0',
     borderRadius: 8,
     padding: 12,
-    fontSize: 15,
+    backgroundColor: '#fff',
+  },
+  signOffCardComplete: {
+    borderColor: '#2e7d32',
+    backgroundColor: '#e8f5e9',
   },
   error: { color: '#c00', fontSize: 14 },
 });

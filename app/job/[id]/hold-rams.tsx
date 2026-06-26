@@ -3,16 +3,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import HoldPointCard from '../../../components/HoldPointCard';
 import WizardStepLayout from '../../../components/WizardStepLayout';
 import { useWizardGuard } from '../../../hooks/useWizardGuard';
+import { useWizardNext } from '../../../hooks/useWizardNext';
 import { useJobStore } from '../../../store/jobStore';
-import { advanceToNextStep, getPrevStepId, getStepNumber, jobStepPath } from '../../../utils/wizard';
+import { getPrevStepId, getStepNumber, jobStepPath } from '../../../utils/wizard';
 
 export default function HoldRamsScreen() {
   const { id, job, readOnly } = useWizardGuard('hold-rams');
   const approveHoldPoint = useJobStore((s) => s.approveHoldPoint);
-  const rejectHoldPoint = useJobStore((s) => s.rejectHoldPoint);
-  const mockRamsHoldPoint = useJobStore((s) => s.mockRamsHoldPoint);
+  const updateHoldPoint = useJobStore((s) => s.updateHoldPoint);
   const updateJob = useJobStore((s) => s.updateJob);
-  const setCurrentStep = useJobStore((s) => s.setCurrentStep);
+  const { goNext, error, setError } = useWizardNext('hold-rams');
 
   if (!job) return null;
 
@@ -25,12 +25,38 @@ export default function HoldRamsScreen() {
   );
   const permitReceiver = job.competence.roleAppointments.find((r) => r.role === 'permit-receiver');
 
-  const canApprove = submittedDocs === totalDocs && supervisor?.personName && permitReceiver?.personName;
-  const isApproved = hp.state === 'approved';
+  const prerequisitesMet =
+    submittedDocs === totalDocs && Boolean(supervisor?.personName && permitReceiver?.personName);
+
+  const handleSubmitApproval = (approvalEmail: string | null) => {
+    if (!prerequisitesMet) return;
+
+    if (approvalEmail) {
+      updateHoldPoint(id, 'rams-approval', {
+        approvalEmail,
+        submittedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    approveHoldPoint(id, 'rams-approval', 'Sent without email');
+    updateJob(id, { status: 'approved', permitStatus: 'approved' });
+  };
+
+  const handleResend = () => {
+    updateHoldPoint(id, 'rams-approval', {
+      submittedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleMockApprove = () => {
+    approveHoldPoint(id, 'rams-approval', 'Mock Client');
+    updateJob(id, { status: 'approved', permitStatus: 'approved' });
+  };
 
   const handleNext = () => {
-    if (!isApproved) return;
-    advanceToNextStep(id, 'hold-rams', setCurrentStep);
+    setError('');
+    goNext();
   };
 
   const handleBack = () => {
@@ -40,59 +66,55 @@ export default function HoldRamsScreen() {
 
   return (
     <WizardStepLayout
-      title="Hold Point 1: RAMS Approval"
+      title="Hold Point 1: Permit Authorisation"
       stepNumber={getStepNumber('hold-rams')}
       readOnly={readOnly}
       onBack={handleBack}
       onNext={handleNext}
-      nextDisabled={!isApproved}
     >
+      <Text style={styles.l101Note}>
+        L101 paras 138–139: formal client check that the safe system of work is in place before
+        entry. Send for client approval even after documents are complete.
+      </Text>
+
       <Text style={styles.summary}>
         Documents: {submittedDocs}/{totalDocs} submitted
       </Text>
       <Text style={styles.summary}>Roles appointed: {rolesFilled}</Text>
 
-      {!canApprove && hp.state === 'pending' && (
+      {!prerequisitesMet && hp.state === 'pending' && (
         <View style={styles.warn}>
           <Text style={styles.warnText}>
             All documents must be submitted and Supervisor + Permit Receiver must be appointed
-            before approval.
+            before you can send this hold point for approval.
           </Text>
         </View>
       )}
 
-      {!readOnly && hp.state === 'pending' && (
-        <Pressable
-          style={styles.mockBtn}
-          onPress={() => {
-            mockRamsHoldPoint(id);
-            setCurrentStep(id, 'setup');
-            router.push(jobStepPath(id, 'setup'));
-          }}
-        >
-          <Text style={styles.mockBtnText}>Mock submit all</Text>
+      {!readOnly && hp.state === 'pending' ? (
+        <Pressable style={styles.mockBtn} onPress={handleMockApprove}>
+          <Text style={styles.mockBtnText}>Mock approve</Text>
         </Pressable>
-      )}
+      ) : null}
+
+      {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <HoldPointCard
         holdPoint={hp}
-        readOnly={readOnly || (!canApprove && hp.state === 'pending')}
-        onApprove={(name) => {
-          approveHoldPoint(id, 'rams-approval', name);
-          updateJob(id, { status: 'approved', permitStatus: 'approved' });
-        }}
-        onReject={(name, reason) => {
-          rejectHoldPoint(id, 'rams-approval', name, reason);
-          updateJob(id, { status: 'in-progress', permitStatus: 'draft' });
-          setCurrentStep(id, 'documents');
-          router.push(jobStepPath(id, 'documents'));
-        }}
+        variant="contractor"
+        readOnly={readOnly}
+        prerequisitesMet={prerequisitesMet}
+        onSubmitApproval={handleSubmitApproval}
+        onResend={handleResend}
+        onApprove={() => {}}
+        onReject={() => {}}
       />
     </WizardStepLayout>
   );
 }
 
 const styles = StyleSheet.create({
+  l101Note: { fontSize: 14, color: '#666', lineHeight: 20, marginBottom: 4 },
   summary: { fontSize: 14, color: '#555' },
   warn: { backgroundColor: '#fff3e0', padding: 12, borderRadius: 8 },
   warnText: { color: '#e65100', fontSize: 13 },
@@ -104,6 +126,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
+    marginBottom: 8,
   },
   mockBtnText: { fontSize: 14, color: '#666', fontWeight: '600' },
+  error: { color: '#c00', fontSize: 14 },
 });

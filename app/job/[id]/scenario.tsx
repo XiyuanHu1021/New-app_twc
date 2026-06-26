@@ -5,10 +5,11 @@ import SingleSelectRadioGroup from '../../../components/SingleSelectRadioGroup';
 import WizardStepLayout from '../../../components/WizardStepLayout';
 import { SCENARIO_ROUTE_OPTIONS } from '../../../constants/seedData';
 import { useWizardGuard } from '../../../hooks/useWizardGuard';
+import { useWizardNext } from '../../../hooks/useWizardNext';
 import { useJobStore } from '../../../store/jobStore';
 import type { ScenarioRouteId } from '../../../types';
 import { recommendScenarioRoute } from '../../../utils/scenario';
-import { advanceToNextStep, getPrevStepId, getStepNumber, jobStepPath } from '../../../utils/wizard';
+import { attemptWizardNext, getPrevStepId, getStepNumber, jobStepPath } from '../../../utils/wizard';
 
 const STEP_ID = 'scenario';
 
@@ -16,10 +17,11 @@ export default function ScenarioScreen() {
   const { id, job, readOnly } = useWizardGuard('scenario');
   const selectScenarioRoute = useJobStore((s) => s.selectScenarioRoute);
   const updateJob = useJobStore((s) => s.updateJob);
+  const recordStepProgress = useJobStore((s) => s.recordStepProgress);
   const setCurrentStep = useJobStore((s) => s.setCurrentStep);
+  const { error, setError } = useWizardNext(STEP_ID);
 
   const [selected, setSelected] = useState<string | null>(null);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!job) return;
@@ -40,18 +42,30 @@ export default function ScenarioScreen() {
   }));
 
   const handleNext = () => {
-    if (readOnly) {
-      advanceToNextStep(id, STEP_ID, setCurrentStep);
-      return;
+    if (!job) return;
+    setError('');
+    if (selected) {
+      selectScenarioRoute(id, selected as ScenarioRouteId);
+      updateJob(id, { status: 'awaiting-approval', permitStatus: 'awaiting-approval' });
     }
-    if (!selected) {
-      setError('Select a scenario route.');
-      return;
-    }
-    selectScenarioRoute(id, selected as ScenarioRouteId);
-    updateJob(id, { status: 'awaiting-approval', permitStatus: 'awaiting-approval' });
-    setCurrentStep(id, 'hold-rams');
-    router.push(jobStepPath(id, 'hold-rams'));
+    const updatedJob = selected
+      ? {
+          ...job,
+          scenarioRoutes: job.scenarioRoutes.map((r) => ({
+            ...r,
+            selected: r.id === selected,
+          })),
+        }
+      : job;
+    const result = attemptWizardNext(
+      updatedJob,
+      id,
+      STEP_ID,
+      readOnly,
+      recordStepProgress,
+      setCurrentStep,
+    );
+    if (!result.ok && result.error) setError(result.error);
   };
 
   const handleBack = () => {
@@ -67,6 +81,10 @@ export default function ScenarioScreen() {
       onBack={handleBack}
       onNext={handleNext}
     >
+      <Text style={styles.l101Note}>
+        Select the scenario route based on the L101 risk assessment and hazard profile.
+      </Text>
+
       {recommended && (
         <View style={styles.hint}>
           <Text style={styles.hintText}>
@@ -90,6 +108,7 @@ export default function ScenarioScreen() {
 }
 
 const styles = StyleSheet.create({
+  l101Note: { fontSize: 14, color: '#666', lineHeight: 20 },
   hint: { backgroundColor: '#e8f5e9', padding: 12, borderRadius: 8 },
   hintText: { color: '#2e7d32', fontSize: 14 },
   error: { color: '#c00', fontSize: 14 },

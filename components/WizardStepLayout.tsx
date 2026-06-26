@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TOTAL_WIZARD_STEPS } from '../utils/wizard';
@@ -29,7 +30,13 @@ export default function WizardStepLayout({
   const progress = stepNumber / totalSteps;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={styles.topBar}>
+        <Pressable style={styles.homeBtn} onPress={() => router.replace('/')}>
+          <Text style={styles.homeBtnText}>← Home</Text>
+        </Pressable>
+      </View>
+
       <View style={styles.header}>
         <Text style={styles.stepLabel}>
           Step {stepNumber} of {totalSteps}
@@ -84,6 +91,20 @@ const styles = StyleSheet.create({
       ? ({ height: '100%', maxHeight: '100vh', overflow: 'hidden' } as object)
       : {}),
   },
+  topBar: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+    backgroundColor: '#fafafa',
+  },
+  homeBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  homeBtnText: { fontSize: 15, fontWeight: '600', color: '#0066cc' },
   header: {
     paddingHorizontal: 20,
     paddingTop: 12,

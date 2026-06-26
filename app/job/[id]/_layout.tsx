@@ -19,7 +19,7 @@ export default function JobIdLayout() {
       <Stack.Screen name="setup" options={{ headerShown: false }} />
       <Stack.Screen name="hold-entry" options={{ headerShown: false }} />
       <Stack.Screen name="entry" options={{ headerShown: false }} />
-      <Stack.Screen name="hold-completion" options={{ headerShown: false }} />
+      <Stack.Screen name="rescue-confirmation" options={{ headerShown: false }} />
       <Stack.Screen name="close" options={{ headerShown: false }} />
     </Stack>
   );

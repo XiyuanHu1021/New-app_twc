@@ -4,14 +4,16 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useJobStore } from '../store/jobStore';
+import { useUserStore } from '../store/userStore';
 
 export default function RootLayout() {
   const hydrate = useJobStore((s) => s.hydrate);
+  const hydrateUser = useUserStore((s) => s.hydrate);
   const isHydrated = useJobStore((s) => s.isHydrated);
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    void Promise.all([hydrate(), hydrateUser()]);
+  }, [hydrate, hydrateUser]);
 
   if (!isHydrated) {
     return (
@@ -32,7 +34,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: '#fff' },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'Confined Space Entry' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="create-job" options={{ title: 'New Job' }} />
         <Stack.Screen name="job" options={{ headerShown: false }} />
       </Stack>

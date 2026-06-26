@@ -6,12 +6,15 @@ import StatusBadge from '../../../components/StatusBadge';
 import { WIZARD_STEPS } from '../../../constants/seedData';
 import { useJob, useJobId } from '../../../hooks/useJob';
 import { useJobStore } from '../../../store/jobStore';
-import { formatDate, getStepStatus, isTerminalJob, jobStepPath } from '../../../utils/wizard';
+import { getJobDisplayStatus, isHistoryJob, isJobReadyToComplete } from '../../../utils/jobStatus';
+import { formatDate, getStepDisplayColor, getStepDisplayState, getStepDisplayTextColor, isTerminalJob, jobStepPath } from '../../../utils/wizard';
 
 export default function JobOverviewScreen() {
   const id = useJobId();
   const job = useJob();
   const deleteJob = useJobStore((s) => s.deleteJob);
+  const markJobComplete = useJobStore((s) => s.markJobComplete);
+  const setCurrentStep = useJobStore((s) => s.setCurrentStep);
 
   if (!job) {
     return (
@@ -25,6 +28,22 @@ export default function JobOverviewScreen() {
   }
 
   const terminal = isTerminalJob(job.status);
+  const displayStatus = getJobDisplayStatus(job);
+  const canComplete = isJobReadyToComplete(job);
+  const inHistory = isHistoryJob(job);
+
+  const handleMarkComplete = () => {
+    Alert.alert('Mark job complete', `Move "${job.title}" to your job history?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Complete',
+        onPress: () => {
+          markJobComplete(id);
+          router.replace('/profile');
+        },
+      },
+    ]);
+  };
 
   const handleDelete = () => {
     Alert.alert('Delete job', `Delete "${job.title}"?`, [
@@ -49,11 +68,14 @@ export default function JobOverviewScreen() {
         <Text style={styles.meta}>Contractor: {job.contractorName}</Text>
 
         <View style={styles.badges}>
-          <StatusBadge status={job.status} />
-          <StatusBadge status={job.permitStatus} />
+          <StatusBadge status={displayStatus} />
         </View>
 
-        <Text style={styles.updated}>Updated {formatDate(job.updatedAt)}</Text>
+        {inHistory && job.completedAt ? (
+          <Text style={styles.updated}>Completed {formatDate(job.completedAt)}</Text>
+        ) : (
+          <Text style={styles.updated}>Updated {formatDate(job.updatedAt)}</Text>
+        )}
 
         {terminal ? (
           <View style={styles.terminalBox}>
@@ -84,34 +106,33 @@ export default function JobOverviewScreen() {
 
             <Text style={styles.sectionTitle}>Wizard progress</Text>
             {WIZARD_STEPS.map((step) => {
-              const state = getStepStatus(job, step.id);
-              const tappable = state !== 'locked';
+              const display = getStepDisplayState(job, step.id);
+              const color = getStepDisplayColor(display);
+              const textColor = getStepDisplayTextColor(display);
+              const isCurrent = step.id === job.currentStep;
               return (
                 <Pressable
                   key={step.id}
-                  style={[styles.stepRow, state === 'locked' && styles.stepLocked]}
+                  style={styles.stepRow}
                   onPress={() => {
-                    if (tappable) router.push(jobStepPath(id, step.id));
+                    setCurrentStep(id, step.id);
+                    router.push(jobStepPath(id, step.id));
                   }}
-                  disabled={!tappable}
                 >
-                  <Text style={styles.stepNum}>{step.step}</Text>
-                  <Text
-                    style={[
-                      styles.stepLabel,
-                      (state === 'current' || state === 'available') && styles.stepCurrent,
-                    ]}
-                  >
+                  <View style={[styles.stepNum, { backgroundColor: color }]}>
+                    <Text style={[styles.stepNumText, { color: textColor }]}>{step.step}</Text>
+                  </View>
+                  <Text style={[styles.stepLabel, isCurrent && styles.stepCurrent]}>
                     {step.label}
                   </Text>
-                  <Text style={styles.stepState}>
-                    {state === 'done'
+                  <Text style={[styles.stepState, { color }]}>
+                    {display === 'complete'
                       ? '✓'
-                      : state === 'current'
-                        ? '→'
-                        : state === 'available'
-                          ? '○'
-                          : '🔒'}
+                      : display === 'skipped'
+                        ? '!'
+                        : display === 'current'
+                          ? '→'
+                          : '·'}
                   </Text>
                 </Pressable>
               );
@@ -123,6 +144,12 @@ export default function JobOverviewScreen() {
         {job.holdPoints.map((hp) => (
           <HoldPointCard key={hp.id} holdPoint={hp} onApprove={() => {}} onReject={() => {}} readOnly />
         ))}
+
+        {canComplete && (
+          <Pressable style={styles.completeBtn} onPress={handleMarkComplete}>
+            <Text style={styles.completeBtnText}>Mark as complete</Text>
+          </Pressable>
+        )}
 
         <Pressable style={styles.deleteBtn} onPress={handleDelete}>
           <Text style={styles.deleteBtnText}>Delete Job</Text>
@@ -168,11 +195,17 @@ const styles = StyleSheet.create({
     borderBottomColor: '#eee',
     gap: 10,
   },
-  stepLocked: { opacity: 0.4 },
-  stepNum: { width: 24, fontSize: 14, fontWeight: '700', color: '#0066cc' },
+  stepNum: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNumText: { fontSize: 13, fontWeight: '700', color: '#fff' },
   stepLabel: { flex: 1, fontSize: 14, color: '#333' },
-  stepCurrent: { fontWeight: '700', color: '#0066cc' },
-  stepState: { fontSize: 14 },
+  stepCurrent: { fontWeight: '700', color: '#111' },
+  stepState: { fontSize: 14, fontWeight: '600' },
   btn: {
     backgroundColor: '#0066cc',
     paddingHorizontal: 20,
@@ -180,6 +213,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   btnText: { color: '#fff', fontWeight: '600' },
+  completeBtn: {
+    marginTop: 16,
+    backgroundColor: '#2e7d32',
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  completeBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   deleteBtn: {
     marginTop: 24,
     paddingVertical: 12,

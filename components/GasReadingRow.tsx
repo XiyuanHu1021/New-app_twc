@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCurrentUserName } from '../hooks/useCurrentUser';
 import type { GasReading } from '../types';
+import SetupSignatureSection from './SetupSignatureSection';
 
 interface GasReadingRowProps {
   reading?: GasReading;
@@ -9,12 +11,20 @@ interface GasReadingRowProps {
 }
 
 export default function GasReadingRow({ reading, onSave, readOnly = false }: GasReadingRowProps) {
+  const loggedInName = useCurrentUserName();
   const [o2, setO2] = useState(reading?.o2Percent?.toString() ?? '');
   const [lel, setLel] = useState(reading?.lelPercent?.toString() ?? '');
   const [h2s, setH2s] = useState(reading?.h2sPpm?.toString() ?? '');
   const [co, setCo] = useState(reading?.coPpm?.toString() ?? '');
   const [recordedBy, setRecordedBy] = useState(reading?.recordedBy ?? '');
   const [notes, setNotes] = useState(reading?.notes ?? '');
+  const [signatureAdded, setSignatureAdded] = useState(false);
+
+  useEffect(() => {
+    if (!readOnly && loggedInName && !recordedBy.trim()) {
+      setRecordedBy(loggedInName);
+    }
+  }, [loggedInName, recordedBy, readOnly]);
 
   if (readOnly && reading) {
     return (
@@ -25,27 +35,38 @@ export default function GasReadingRow({ reading, onSave, readOnly = false }: Gas
           {reading.h2sPpm ?? '—'} ppm | CO: {reading.coPpm ?? '—'} ppm
         </Text>
         <Text style={styles.meta}>By: {reading.recordedBy}</Text>
+        {reading.signedAt ? (
+          <Text style={styles.signedMeta}>
+            Signed · {new Date(reading.signedAt).toLocaleString()}
+          </Text>
+        ) : null}
         {reading.notes ? <Text style={styles.meta}>{reading.notes}</Text> : null}
       </View>
     );
   }
 
-  const handleSave = () => {
-    if (!recordedBy.trim() || !onSave) return;
+  const handleSubmit = () => {
+    const by = (recordedBy.trim() || loggedInName).trim();
+    if (!by || !signatureAdded || !onSave) return;
+
     onSave({
       timestamp: new Date().toISOString(),
       o2Percent: o2 ? parseFloat(o2) : null,
       lelPercent: lel ? parseFloat(lel) : null,
       h2sPpm: h2s ? parseFloat(h2s) : null,
       coPpm: co ? parseFloat(co) : null,
-      recordedBy: recordedBy.trim(),
+      recordedBy: by,
       notes: notes.trim(),
+      signedAt: new Date().toISOString(),
     });
+
     setO2('');
     setLel('');
     setH2s('');
     setCo('');
     setNotes('');
+    setSignatureAdded(false);
+    setRecordedBy(loggedInName);
   };
 
   return (
@@ -59,21 +80,26 @@ export default function GasReadingRow({ reading, onSave, readOnly = false }: Gas
         <Field label="H₂S ppm" value={h2s} onChange={setH2s} />
         <Field label="CO ppm" value={co} onChange={setCo} />
       </View>
-      <Field label="Recorded by" value={recordedBy} onChange={setRecordedBy} full />
+      <Text style={styles.fieldLabel}>Recorded by</Text>
+      <Text style={styles.recordedByValue}>{recordedBy.trim() || loggedInName}</Text>
       <TextInput
         style={styles.notes}
         placeholder="Notes (optional)"
+        placeholderTextColor="#bbb"
         value={notes}
         onChangeText={setNotes}
         multiline
       />
-      <Pressable
-        style={[styles.saveBtn, !recordedBy.trim() && styles.saveBtnDisabled]}
-        onPress={handleSave}
-        disabled={!recordedBy.trim()}
-      >
-        <Text style={styles.saveBtnText}>Save reading</Text>
-      </Pressable>
+      <SetupSignatureSection
+        title="Gas reading sign-off"
+        signerName={recordedBy}
+        signedAt={null}
+        signatureAdded={signatureAdded}
+        onSignerNameChange={setRecordedBy}
+        onSignatureAdded={() => setSignatureAdded(true)}
+        onSubmit={handleSubmit}
+        canSubmit={Boolean((recordedBy.trim() || loggedInName) && signatureAdded)}
+      />
     </View>
   );
 }
@@ -98,6 +124,7 @@ function Field({
         onChangeText={onChange}
         keyboardType="decimal-pad"
         placeholder="—"
+        placeholderTextColor="#bbb"
       />
     </View>
   );
@@ -116,10 +143,21 @@ const styles = StyleSheet.create({
   timestamp: { fontSize: 13, fontWeight: '600', color: '#333' },
   values: { fontSize: 14, color: '#333' },
   meta: { fontSize: 13, color: '#666' },
+  signedMeta: { fontSize: 12, color: '#2e7d32', fontWeight: '600' },
   row: { flexDirection: 'row', gap: 8 },
   field: { flex: 1 },
   fieldFull: { flex: undefined, width: '100%' },
   fieldLabel: { fontSize: 12, color: '#666', marginBottom: 4 },
+  recordedByValue: {
+    borderWidth: 1,
+    borderColor: '#e8e8e8',
+    borderRadius: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    fontSize: 13,
+    color: '#333',
+    backgroundColor: '#f9f9f9',
+  },
   fieldInput: {
     borderWidth: 1,
     borderColor: '#ccc',
@@ -138,12 +176,4 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     backgroundColor: '#fff',
   },
-  saveBtn: {
-    backgroundColor: '#0066cc',
-    paddingVertical: 10,
-    borderRadius: 6,
-    alignItems: 'center',
-  },
-  saveBtnDisabled: { opacity: 0.5 },
-  saveBtnText: { color: '#fff', fontWeight: '600' },
 });

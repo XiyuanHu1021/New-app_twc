@@ -11,7 +11,7 @@ export function isStepReadOnly(job: Job, stepId: string): boolean {
   if (isTerminalJobReadOnly(job)) return true;
 
   if (job.status === 'completed') {
-    return stepId !== 'hold-completion' && stepId !== 'close';
+    return stepId !== 'close';
   }
 
   if (job.status === 'active' || job.status === 'suspended') {

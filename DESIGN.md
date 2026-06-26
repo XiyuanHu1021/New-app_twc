@@ -1,6 +1,8 @@
 # Confined Space Entry App — Design Document
 
-> **Purpose:** Build spec for Cursor to scaffold and implement a frontend-only, offline-capable mobile app that digitizes the Confined Space Entry workflow — contractor requirements, ITP hold points, and entry checklist.
+> **Purpose:** Build spec for Cursor to scaffold and implement a frontend-only, offline-capable mobile app that digitizes the Confined Space Entry workflow — aligned to **HSE L101** (*Safe work in confined spaces*, Confined Spaces Regulations 1997 ACOP), contractor requirements, ITP hold points, and entry checklist.
+>
+> **Regulatory source:** HSE publication **L101** (3rd ed. 2014), bundled at `assets/reference/hse-l101.pdf` for in-app viewing via `app/reference/l101.tsx`.
 >
 > **Target:** Expo (React Native) + TypeScript. No backend in v1. Local persistence only.
 
@@ -10,14 +12,20 @@
 
 ### What the app does
 
-Guides a contractor crew through the full confined space entry decision and permit lifecycle in the field:
+Guides a contractor crew through the full confined space entry decision and permit lifecycle in the field, following **L101 Figure 1** and permit-to-work elements:
 
-1. Confirm whether entry is actually required
-2. Identify whether the area is a confined space
-3. Collect contractor submission documents and competence records
-4. Classify risk, check hazards, and select a scenario route (A–K)
-5. Gate progress at three **client hold points** (ITP)
-6. Manage setup, entry, monitoring, completion, and permit closure
+1. Confirm scope of work and location context
+2. Apply **Figure 1** confined space test (substantially enclosed + specified risks)
+3. Apply **Regulation 4(1)** — can entry be avoided? (para 72 no-entry methods)
+4. Risk assessment — space types, hazards, risk level (L101 paras 17–20)
+5. Written safe system of work — document checklist grouped by L101 permit elements (para 82 a–t)
+6. Competence and supervision (paras 82–85)
+7. Scenario route A–K (contractor routes; follows risk assessment)
+8. Gate progress at three **client hold points** (ITP) — permit authorisation (paras 138–139)
+9. Pre-entry setup — permit precautions (gas test order para 96, isolation, ventilation, rescue)
+10. Entry authorisation hold point
+11. Entry, monitoring (paras 90–91, 136), Reg 5 emergency summary
+12. Permit cancellation and handover (para 140)
 
 ### Primary users
 
@@ -32,7 +40,8 @@ Guides a contractor crew through the full confined space entry decision and perm
 ### Goals (v1)
 
 - Offline-first: all data saved locally on device
-- Step-by-step wizard aligned to the decision flowchart
+- Step-by-step wizard aligned to **HSE L101** decision logic (Figure 1, Reg 4, permit elements)
+- **Bundled L101 PDF** reference viewer on every wizard step (`L101ReferencePanel`)
 - Checklists for scope, hazards, documents, and competence
 - Three client hold points as hard gates before proceeding
 - Gas reading log during active entry
@@ -41,7 +50,8 @@ Guides a contractor crew through the full confined space entry decision and perm
 ### Non-goals (v1)
 
 - No backend, authentication, or multi-device sync
-- No real PDF generation or document upload (status tracking only; file attachment is a v2 item)
+- No PDF **export** or contractor document **upload** (status tracking only; L101 reference PDF is bundled for viewing — upload is v2)
+- No remote PDF fetch (bundled offline copy only in v1)
 - No push notifications
 - No biometric or digital signature capture (use name + timestamp stub)
 
@@ -68,21 +78,25 @@ Guides a contractor crew through the full confined space entry decision and perm
 ├── app/                          # expo-router screens
 │   ├── _layout.tsx               # root layout, store hydration
 │   ├── index.tsx                 # job list (home)
+│   ├── reference/
+│   │   ├── _layout.tsx
+│   │   └── l101.tsx              # bundled HSE L101 PDF viewer
 │   └── job/
 │       ├── [id]/
 │       │   ├── _layout.tsx       # wizard stepper shell
 │       │   ├── index.tsx         # job overview / resume wizard
-│       │   ├── scope.tsx         # step 1: scope & no-entry decision
-│       │   ├── classification.tsx# step 2: space type, hazards, risk level
-│       │   ├── documents.tsx     # step 3: document submission checklist
-│       │   ├── competence.tsx    # step 4: training & role appointments
-│       │   ├── scenario.tsx      # step 5: scenario route A–K
-│       │   ├── hold-rams.tsx     # hold point 1
-│       │   ├── setup.tsx         # isolate, ventilate, gas test, rescue
-│       │   ├── hold-entry.tsx    # hold point 2
-│       │   ├── entry.tsx         # active entry & monitoring
-│       │   ├── hold-completion.tsx # hold point 3
-│       │   └── close.tsx         # close permit & handover
+│       │   ├── scope.tsx         # step 1: scope of work
+│       │   ├── scope-entry.tsx   # step 2: L101 Figure 1 + Reg 4 entry decision
+│       │   ├── classification.tsx# step 3: risk assessment
+│       │   ├── documents.tsx     # step 4: safe system of work (permit elements)
+│       │   ├── competence.tsx    # step 5: competence & supervision
+│       │   ├── scenario.tsx      # step 6: scenario route A–K
+│       │   ├── hold-rams.tsx     # step 7: hold point 1 — permit authorisation
+│       │   ├── setup.tsx         # step 8: pre-entry setup
+│       │   ├── hold-entry.tsx    # step 9: hold point 2
+│       │   ├── entry.tsx         # step 10: entry & monitoring
+│       │   ├── hold-completion.tsx # step 11: hold point 3
+│       │   └── close.tsx         # step 12: cancel permit & handover
 │       └── new.tsx               # create new job
 ├── components/
 │   ├── MultiSelectChecklist.tsx
@@ -91,15 +105,22 @@ Guides a contractor crew through the full confined space entry decision and perm
 │   ├── WizardStepLayout.tsx
 │   ├── StatusBadge.tsx
 │   ├── GasReadingRow.tsx
+│   ├── L101ReferencePanel.tsx    # contextual "View L101 guidance" per step
 │   └── SignatureStub.tsx
+├── assets/reference/
+│   └── hse-l101.pdf              # bundled HSE L101 (offline)
 ├── constants/
+│   ├── l101.ts                   # L101 section metadata + permit element mapping
 │   └── seedData.ts               # all option lists (section 9)
 ├── services/
+│   ├── migration.ts              # schema migration on hydrate (v2 L101 fields)
 │   └── storage.ts                # AsyncStorage read/write abstraction
 ├── store/
 │   └── jobStore.ts               # zustand store + hydration
 ├── types/
 │   └── index.ts                  # all domain interfaces
+├── utils/
+│   └── l101.ts                   # Figure 1 logic, confined space derivation
 └── DESIGN.md                     # this file
 ```
 
@@ -125,62 +146,90 @@ Guides a contractor crew through the full confined space entry decision and perm
 Home (job list)
   └── New Job
   └── Job [id] — Overview (shows current step, status badge, resume button)
-        ├── Scope & No-Entry Decision
-        ├── Confined Space Classification
-        ├── Document Submission
-        ├── Competence & Certification
-        ├── Scenario Route
-        ├── [HOLD POINT 1] RAMS / Rescue / Permit Approval
-        ├── Pre-Entry Setup
-        ├── [HOLD POINT 2] Permit Issue / Entry Authorisation
-        ├── Entry, Monitor & Supervise
-        ├── [HOLD POINT 3] Completion Inspection
-        └── Close Permit & Handover
+        ├── Step 1: Scope of Work
+        ├── Step 2: L101 Figure 1 & Entry Decision (scope-entry)
+        ├── Step 3: Risk Assessment
+        ├── Step 4: Safe System of Work (documents grouped by L101 permit elements)
+        ├── Step 5: Competence & Supervision
+        ├── Step 6: Scenario Route
+        ├── Step 7: [HOLD POINT 1] Permit Authorisation
+        ├── Step 8: Pre-Entry Setup
+        ├── Step 9: [HOLD POINT 2] Entry Authorisation
+        ├── Step 10: Entry & Monitoring
+        ├── Step 11: [HOLD POINT 3] Completion Inspection
+        └── Step 12: Cancel Permit & Handover
+  └── Reference: HSE L101 PDF (`/reference/l101`)
 ```
 
 ### Decision flow (wizard routing logic)
 
 ```mermaid
 flowchart TD
-  start[Receive scope / request] --> isCS{Confined space or unknown?}
-  isCS -->|No| normal[Normal RAMS / permit, no CS permit]
-  isCS -->|Yes / Unknown| noEntry{Can work be done without entry?}
-  noEntry -->|Yes| remote[Record no-entry decision, use remote method]
-  noEntry -->|No| classify[Classify risk + check hazards]
-  classify --> route[Select scenario route A-K]
-  route --> prepare[Prepare RAMS, rescue, permit, ITP, checklists]
-  prepare --> hp1[CLIENT HOLD POINT: RAMS / rescue / permit approval]
-  hp1 --> setup[Isolate, ventilate, gas test, rescue readiness]
-  setup --> hp2[CLIENT HOLD POINT: permit issue / entry authorisation]
+  start[Receive scope / request] --> figure1{L101 Figure 1: substantially enclosed?}
+  figure1 -->|No| normal[Normal RAMS — not a confined space]
+  figure1 -->|Yes| risks{Specified risks present or foreseeable?}
+  risks -->|Yes| reg4{Reg 4: entry avoidable?}
+  risks -->|No| workRisk{Work introduces specified risk?}
+  workRisk -->|No| normal
+  workRisk -->|Yes| reg4
+  reg4 -->|Yes| noEntry[Record no-entry method para 72]
+  reg4 -->|No| classify[Risk assessment + hazards]
+  classify --> sssw[Safe system of work — permit elements]
+  sssw --> competence[Competence & supervision]
+  competence --> route[Scenario route A-K]
+  route --> hp1[CLIENT HOLD POINT: permit authorisation]
+  hp1 --> setup[Pre-entry setup + gas test]
+  setup --> hp2[CLIENT HOLD POINT: entry authorisation]
   hp2 --> entry[Enter, monitor, supervise]
   entry --> hp3[CLIENT HOLD POINT: completion inspection]
-  hp3 --> close[Close permit and handover]
+  hp3 --> close[Cancel permit para 140]
 ```
 
 ### Routing rules
 
 | Condition | Next screen after current step |
 |-----------|-------------------------------|
-| `isConfinedSpace === false` | Job status → `normal-rams`; wizard ends with info message |
-| `entryAvoidable === true` | Job status → `no-entry`; wizard ends with remote method recorded |
-| `entryAvoidable === false` | Continue through classification → scenario → documents → competence |
+| `isSubstantiallyEnclosed === false` (Figure 1) | Job status → `normal-rams`; wizard ends |
+| `deriveConfinedSpaceStatus() === false` (enclosed, no risks, work won't introduce) | Job status → `normal-rams` |
+| `entryAvoidable === true` (Reg 4) | Job status → `no-entry`; wizard ends with para 72 method recorded |
+| `entryAvoidable === false` | Continue through classification → documents → competence → scenario |
 | Hold point not `approved` | Block forward navigation; show `HoldPointCard` |
 | `permitStatus === active` | Entry screen accessible; gas readings enabled |
 | `permitStatus === suspended` | Entry screen read-only; show re-entry flow on resume |
 
-### Wizard step order (when entry is required)
+### Wizard step order (12 steps, when entry is required)
 
-1. `scope`
-2. `classification`
-3. `documents`
-4. `competence`
-5. `scenario`
-6. `hold-rams` (Hold Point 1)
-7. `setup`
-8. `hold-entry` (Hold Point 2)
-9. `entry`
-10. `hold-completion` (Hold Point 3)
-11. `close`
+1. `scope` — work scope
+2. `scope-entry` — L101 Figure 1 sub-flow + Reg 4 entry decision
+3. `classification` — risk assessment
+4. `documents` — safe system of work (grouped by L101 permit elements)
+5. `competence`
+6. `scenario`
+7. `hold-rams` (Hold Point 1)
+8. `setup`
+9. `hold-entry` (Hold Point 2)
+10. `entry`
+11. `hold-completion` (Hold Point 3)
+12. `close`
+
+### L101 Figure 1 logic (`utils/l101.ts`)
+
+`isConfinedSpace` is **derived**, not manually set:
+
+| Substantially enclosed | Specified risks (Reg 1) | Work introduces risk | Result |
+|---------------------|-------------------------|----------------------|--------|
+| No | — | — | Not a confined space |
+| Yes | Any selected | — | Confined space |
+| Yes | None | Yes | Confined space |
+| Yes | None | No | Not a confined space |
+
+`scope-entry.tsx` sub-steps: `enclosure` → `specified-risks` → `work-introduces-risk` → `reg4-entry` (no-entry methods / pre-entry gates).
+
+### L101 PDF reference
+
+- `L101ReferencePanel` on every wizard step links to `/reference/l101?section=<id>&page=<n>`
+- Web: embedded `iframe`; native: `expo-asset` + `Linking.openURL`
+- Section metadata in `constants/l101.ts`; document rows optionally tagged with `l101SectionRef` for permit-element grouping
 
 ---
 
@@ -253,10 +302,16 @@ export type NoEntryMethod =
 
 export interface ScopeOfWork {
   workTypes: WorkScopeType[];
-  isConfinedSpace: boolean | null;       // null = unknown
-  entryAvoidable: boolean | null;        // null = not yet decided
-  noEntryMethods: NoEntryMethod[];      // populated when entryAvoidable === true
-  entryUnavoidableConfirmed: boolean;    // user confirms all pre-entry gates (section 1)
+  /** L101 Figure 1 — substantially enclosed? */
+  isSubstantiallyEnclosed: boolean | null;
+  /** L101 Reg 1 (a)–(d) specified risks */
+  specifiedRisks: SpecifiedRiskType[];
+  /** Figure 1: will work introduce a specified risk? */
+  workIntroducesSpecifiedRisk: boolean | null;
+  isConfinedSpace: boolean | null;       // derived via utils/l101.ts
+  entryAvoidable: boolean | null;        // Reg 4(1)
+  noEntryMethods: NoEntryMethod[];      // para 72 methods when entryAvoidable === true
+  entryUnavoidableConfirmed: boolean;
   preEntryGates: {
     entryUnavoidable: boolean;
     assessmentCompleted: boolean;
@@ -352,6 +407,7 @@ export interface DocumentSubmission {
   status: DocumentStatus;
   notes: string;
   updatedAt: string | null;  // ISO 8601
+  l101SectionRef?: string;     // maps to L101 permit element group
 }
 
 // ─── Competence ───────────────────────────────────────────────────
@@ -481,6 +537,7 @@ export interface PermitClosure {
 
 export interface Job {
   id: string;
+  schemaVersion?: number;        // migration marker (v2 = L101 fields)
   title: string;
   location: string;
   clientName: string;
@@ -563,74 +620,40 @@ On save: call `createJob()`, navigate to `app/job/[id]/scope.tsx`.
 
 ---
 
-### 5.4 Scope & No-Entry Decision — `app/job/[id]/scope.tsx`
+### 5.4 Scope of Work — `app/job/[id]/scope.tsx`
 
-**Purpose:** Section 1 of the spec — confirm scope and whether entry is required.
+**Purpose:** Step 1 — confirm work types. L101 reference panel links to Figure 1 guidance.
 
-#### Confirm the exact scope of work (multi-select)
-
-- Inspection only
-- Cleaning
-- Repair
-- Welding / hot works
-- Installation
-- Survey
-- Testing
-- Maintenance
-- Removal of blockage
-- Decontamination
-
-**Writes to:** `Job.scope.workTypes`
-
-#### Is this a confined space? (single select)
-
-- Yes
-- No
-- Unknown
-
-**Writes to:** `Job.scope.isConfinedSpace`
-
-> If **No** → set `Job.status = 'normal-rams'`, show info panel ("Normal RAMS / permit process — no confined space permit required"), disable further wizard steps.
-
-#### Can the task be completed without entry? (single select, shown when confined space is Yes or Unknown)
-
-- Yes
-- No
-
-**Writes to:** `Job.scope.entryAvoidable`
-
-#### No-entry methods (multi-select, shown when entryAvoidable === true)
-
-- CCTV survey
-- Remote camera
-- Long-reach tools
-- External inspection
-- Mechanical cleaning from outside
-- Robotic equipment
-- Flushing or jetting from outside
-- Sampling from outside
-
-**Writes to:** `Job.scope.noEntryMethods`
-
-> If entry avoidable → set `Job.status = 'no-entry'`, end wizard.
-
-#### Pre-entry gates (all must be checked when entry is NOT avoidable)
-
-- Entry is unavoidable
-- A confined space assessment has been completed
-- The client / principal contractor has accepted the proposed method
-- A safe system of work is in place
-- Emergency rescue arrangements are ready before entry
-
-**Writes to:** `Job.scope.preEntryGates`, `Job.scope.entryUnavoidableConfirmed`
-
-**Validation:** Cannot proceed unless all five gates are checked (when entry required).
+Multi-select work types → `Job.scope.workTypes`. Next navigates to `scope-entry`.
 
 ---
 
-### 5.5 Confined Space Classification — `app/job/[id]/classification.tsx`
+### 5.5 L101 Figure 1 & Entry Decision — `app/job/[id]/scope-entry.tsx`
 
-**Purpose:** Section 2 — identify the space and hazards.
+**Purpose:** Step 2 — L101 Figure 1 confined space test and Regulation 4 entry avoidance.
+
+#### Sub-flow A: Figure 1 (pages 8–9)
+
+1. **Substantially enclosed?** → `Job.scope.isSubstantiallyEnclosed`
+2. If yes: **Specified risks** (Reg 1 multi-select) → `Job.scope.specifiedRisks`
+3. If no risks: **Will work introduce a specified risk?** → `Job.scope.workIntroducesSpecifiedRisk`
+4. `isConfinedSpace` derived via `syncScopeConfinedSpace()` in store
+
+> Not enclosed, or enclosed with no risks and work won't introduce → `normal-rams`, wizard ends.
+
+#### Sub-flow B: Regulation 4 (page 21)
+
+When confined space confirmed:
+
+- **Can entry be avoided?** → `Job.scope.entryAvoidable`
+- If yes: **No-entry methods** (para 72) → `Job.scope.noEntryMethods` → `no-entry`
+- If no: **Pre-entry gates** → `Job.scope.preEntryGates` → continue to classification
+
+---
+
+### 5.6 Risk Assessment — `app/job/[id]/classification.tsx`
+
+**Purpose:** Step 3 — L101 paras 17–20: space types, supplementary hazards, risk level.
 
 #### Space type (multi-select)
 
@@ -694,9 +717,9 @@ Free text field. **Writes to:** `Job.classification.notes`
 
 ---
 
-### 5.6 Document Submission — `app/job/[id]/documents.tsx`
+### 5.7 Safe System of Work — `app/job/[id]/documents.tsx`
 
-**Purpose:** Section 3 — contractor submission checklist.
+**Purpose:** Step 4 — written safe system of work (L101 para 80). Rows grouped under permit elements (para 82 a–t) via `constants/l101.ts`.
 
 Each document row shows label + status picker (`not-started` / `submitted` / `accepted`) + optional notes.
 
@@ -737,9 +760,9 @@ Each document row shows label + status picker (`not-started` / `submitted` / `ac
 
 ---
 
-### 5.7 Competence & Certification — `app/job/[id]/competence.tsx`
+### 5.8 Competence & Supervision — `app/job/[id]/competence.tsx`
 
-**Purpose:** Section 4 — training and role appointments.
+**Purpose:** Step 5 — L101 paras 82–85: training records and role appointments.
 
 #### Training records
 
@@ -777,9 +800,9 @@ For each training type, allow adding one or more persons with a certificate-conf
 
 ---
 
-### 5.8 Scenario Route — `app/job/[id]/scenario.tsx`
+### 5.9 Scenario Route — `app/job/[id]/scenario.tsx`
 
-**Purpose:** Select scenario route based on hazard profile.
+**Purpose:** Step 6 — select scenario route based on risk assessment (contractor routes A–K).
 
 Single-select from routes A–K (labels in section 9). Show recommended route hint based on `classification.riskLevel` and selected `hazards` (logic in section 8).
 
@@ -787,9 +810,9 @@ Single-select from routes A–K (labels in section 9). Show recommended route hi
 
 ---
 
-### 5.9 Hold Point 1 — RAMS / Rescue / Permit Approval — `app/job/[id]/hold-rams.tsx`
+### 5.10 Hold Point 1 — Permit Authorisation — `app/job/[id]/hold-rams.tsx`
 
-**Purpose:** Client hold point — documents and RAMS approved before setup.
+**Purpose:** Step 7 — L101 paras 138–139: client hold before setup.
 
 | UI element | Behaviour |
 |------------|-----------|
@@ -807,9 +830,9 @@ On approve: `Job.status = 'approved'`, `Job.permitStatus = 'approved'`.
 
 ---
 
-### 5.10 Pre-Entry Setup — `app/job/[id]/setup.tsx`
+### 5.11 Pre-Entry Setup — `app/job/[id]/setup.tsx`
 
-**Purpose:** Set up area, isolate, ventilate, gas test, rescue readiness.
+**Purpose:** Step 8 — permit precautions (L101 paras 82 d–s subset). Checklist grouped by section; gas test order note (O₂ → flammable → toxic, para 96).
 
 | Checklist item | Writes to |
 |----------------|-----------|
@@ -830,9 +853,9 @@ Use `GasReadingRow` component. **Writes to:** `Job.entryLog.gasReadings`
 
 ---
 
-### 5.11 Hold Point 2 — Permit Issue / Entry Authorisation — `app/job/[id]/hold-entry.tsx`
+### 5.12 Hold Point 2 — Entry Authorisation — `app/job/[id]/hold-entry.tsx`
 
-**Purpose:** Client hold point — formal permit issue before entry.
+**Purpose:** Step 9 — formal permit issue before entry.
 
 | UI element | Behaviour |
 |------------|-----------|
@@ -848,9 +871,9 @@ On approve: `Job.permitStatus = 'active'`, `Job.status = 'active'`.
 
 ---
 
-### 5.12 Entry, Monitor & Supervise — `app/job/[id]/entry.tsx`
+### 5.13 Entry & Monitoring — `app/job/[id]/entry.tsx`
 
-**Purpose:** Active entry phase — log entries/exits, continuous gas monitoring.
+**Purpose:** Step 10 — L101 paras 90–91, 136: entry log, continuous monitoring, working time limits; Reg 5 emergency reminder.
 
 | UI element | Behaviour |
 |------------|-----------|
@@ -867,9 +890,9 @@ On work complete: `Job.status = 'completed'`, `Job.permitStatus = 'completed'`.
 
 ---
 
-### 5.13 Hold Point 3 — Completion Inspection — `app/job/[id]/hold-completion.tsx`
+### 5.14 Hold Point 3 — Completion Inspection — `app/job/[id]/hold-completion.tsx`
 
-**Purpose:** Client hold point — completion inspection before closure.
+**Purpose:** Step 11 — client completion hold; Reg 5 emergency arrangements summary.
 
 | UI element | Behaviour |
 |------------|-----------|
@@ -882,9 +905,9 @@ On work complete: `Job.status = 'completed'`, `Job.permitStatus = 'completed'`.
 
 ---
 
-### 5.14 Close Permit & Handover — `app/job/[id]/close.tsx`
+### 5.15 Cancel Permit & Handover — `app/job/[id]/close.tsx`
 
-**Purpose:** Final closure checklist and handover.
+**Purpose:** Step 12 — L101 para 140 permit cancellation and handover.
 
 | Checklist item | Writes to |
 |----------------|-----------|
@@ -1308,17 +1331,18 @@ export const CLOSURE_CHECKLIST_OPTIONS = [
 ];
 
 export const WIZARD_STEPS = [
-  { id: 'scope', label: 'Scope & No-Entry Decision', step: 1 },
-  { id: 'classification', label: 'Confined Space Classification', step: 2 },
-  { id: 'documents', label: 'Document Submission', step: 3 },
-  { id: 'competence', label: 'Competence & Certification', step: 4 },
-  { id: 'scenario', label: 'Scenario Route', step: 5 },
-  { id: 'hold-rams', label: 'Hold Point 1: RAMS Approval', step: 6 },
-  { id: 'setup', label: 'Pre-Entry Setup', step: 7 },
-  { id: 'hold-entry', label: 'Hold Point 2: Entry Authorisation', step: 8 },
-  { id: 'entry', label: 'Entry & Monitoring', step: 9 },
-  { id: 'hold-completion', label: 'Hold Point 3: Completion Inspection', step: 10 },
-  { id: 'close', label: 'Close Permit & Handover', step: 11 },
+  { id: 'scope', label: 'Scope of Work', step: 1 },
+  { id: 'scope-entry', label: 'L101 Figure 1 & Entry Decision', step: 2 },
+  { id: 'classification', label: 'Risk Assessment', step: 3 },
+  { id: 'documents', label: 'Safe System of Work', step: 4 },
+  { id: 'competence', label: 'Competence & Supervision', step: 5 },
+  { id: 'scenario', label: 'Scenario Route', step: 6 },
+  { id: 'hold-rams', label: 'Hold Point 1: Permit Authorisation', step: 7 },
+  { id: 'setup', label: 'Pre-Entry Setup', step: 8 },
+  { id: 'hold-entry', label: 'Hold Point 2: Entry Authorisation', step: 9 },
+  { id: 'entry', label: 'Entry & Monitoring', step: 10 },
+  { id: 'hold-completion', label: 'Hold Point 3: Completion Inspection', step: 11 },
+  { id: 'close', label: 'Cancel Permit & Handover', step: 12 },
 ];
 ```
 

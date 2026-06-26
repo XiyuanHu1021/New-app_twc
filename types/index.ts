@@ -2,6 +2,7 @@
 
 export type JobStatus =
   | 'draft'
+  | 'under-review'
   | 'normal-rams'
   | 'no-entry'
   | 'in-progress'
@@ -51,17 +52,29 @@ export type WorkScopeType =
   | 'decontamination';
 
 export type NoEntryMethod =
+  | 'sampling-from-outside'
+  | 'flushing-or-jetting-from-outside'
+  | 'long-reach-tools'
+  | 'mechanical-cleaning-from-outside'
+  | 'silo-clearance-from-outside'
   | 'cctv-survey'
   | 'remote-camera'
-  | 'long-reach-tools'
+  | 'remote-visual-inspection'
   | 'external-inspection'
-  | 'mechanical-cleaning-from-outside'
-  | 'robotic-equipment'
-  | 'flushing-or-jetting-from-outside'
-  | 'sampling-from-outside';
+  | 'robotic-equipment';
+
+export type SpecifiedRiskType =
+  | 'fire-or-explosion'
+  | 'heat-loss-of-consciousness'
+  | 'gas-fume-vapour-or-lack-of-oxygen'
+  | 'drowning-liquid-level'
+  | 'free-flowing-solid-or-entrapment';
 
 export interface ScopeOfWork {
   workTypes: WorkScopeType[];
+  isSubstantiallyEnclosed: boolean | null;
+  specifiedRisks: SpecifiedRiskType[];
+  workIntroducesSpecifiedRisk: boolean | null;
   isConfinedSpace: boolean | null;
   entryAvoidable: boolean | null;
   noEntryMethods: NoEntryMethod[];
@@ -161,9 +174,27 @@ export interface DocumentSubmission {
   status: DocumentStatus;
   notes: string;
   updatedAt: string | null;
+  l101SectionRef?: string;
+  /** Optional approver email when upload requires sign-off */
+  approvalEmail?: string | null;
+  /** Stub filename from device picker (v1 — no file storage) */
+  uploadedFileName?: string | null;
 }
 
 // ─── Competence ───────────────────────────────────────────────────
+
+export interface PersonCertification {
+  id: string;
+  name: string;
+  issueDate: string;
+  expiryDate: string;
+}
+
+export interface CertifiedPerson {
+  id: string;
+  name: string;
+  certifications: PersonCertification[];
+}
 
 export type TrainingType =
   | 'confined-space-entrant-training'
@@ -193,12 +224,14 @@ export type RoleType =
 
 export interface TrainingRecord {
   type: TrainingType;
+  personId: string;
   personName: string;
   certificateConfirmed: boolean;
 }
 
 export interface RoleAppointment {
   role: RoleType;
+  personId: string;
   personName: string;
   namedOnPermit: boolean;
 }
@@ -230,19 +263,29 @@ export interface HoldPoint {
   approverName: string;
   approvedAt: string | null;
   rejectionReason: string;
+  /** Client approver email when hold point submitted for sign-off */
+  approvalEmail?: string | null;
+  /** When the user tapped Submit on this hold point */
+  submittedAt?: string | null;
 }
 
 // ─── Pre-entry setup ──────────────────────────────────────────────
 
-export interface SetupChecklist {
-  areaSetUp: boolean;
-  isolationComplete: boolean;
-  ventilationInPlace: boolean;
-  initialGasTestComplete: boolean;
-  rescueEquipmentReady: boolean;
-  communicationTested: boolean;
-  lightingVerified: boolean;
+export interface SetupChecklistItemState {
+  complete: boolean;
+  photoFileName: string | null;
   notes: string;
+  signerName?: string;
+  signedAt?: string | null;
+  signatureAdded?: boolean;
+}
+
+export interface SetupChecklist {
+  items: Record<string, SetupChecklistItemState>;
+  notes: string;
+  finalSignerName: string;
+  finalSignedAt: string | null;
+  finalSignatureAdded?: boolean;
 }
 
 // ─── Gas readings & entry log ─────────────────────────────────────
@@ -256,6 +299,7 @@ export interface GasReading {
   coPpm: number | null;
   recordedBy: string;
   notes: string;
+  signedAt?: string | null;
 }
 
 export type EntryEventType = 'entry' | 'exit' | 'suspension' | 're-entry' | 'emergency';
@@ -269,9 +313,21 @@ export interface EntryEvent {
   notes: string;
 }
 
+export interface PendingRescueConfirmation {
+  eventType: 'entry' | 're-entry';
+  personName: string;
+  supervisorName: string;
+  personSignedAt: string;
+  photoFileName: string | null;
+  signerName: string;
+  signedAt: string | null;
+  signatureAdded: boolean;
+}
+
 export interface EntryLog {
   events: EntryEvent[];
   gasReadings: GasReading[];
+  pendingRescueConfirmation: PendingRescueConfirmation | null;
 }
 
 // ─── Permit closure ───────────────────────────────────────────────
@@ -284,7 +340,14 @@ export interface PermitClosure {
   handoverNotes: string;
   closedBy: string;
   closedAt: string | null;
+  closedBySignatureAdded?: boolean;
 }
+
+// ─── Wizard progress ──────────────────────────────────────────────
+
+export type StepOutcome = 'complete' | 'skipped';
+
+export type StepDisplayState = 'current' | 'upcoming' | 'complete' | 'skipped';
 
 // ─── Top-level Job ────────────────────────────────────────────────
 
@@ -297,8 +360,14 @@ export interface Job {
   status: JobStatus;
   permitStatus: PermitStatus;
   currentStep: string;
+  schemaVersion: number;
+  /** Outcome recorded when the user leaves a step via Next. */
+  stepOutcomes: Record<string, StepOutcome>;
+  /** Highest wizard step index the user has advanced to (0-based). */
+  furthestStepIndex: number;
   createdAt: string;
   updatedAt: string;
+  completedAt: string | null;
 
   scope: ScopeOfWork;
   classification: ConfinedSpaceClassification;

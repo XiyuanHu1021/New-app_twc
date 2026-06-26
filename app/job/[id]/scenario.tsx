@@ -1,0 +1,96 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import SingleSelectRadioGroup from '../../../components/SingleSelectRadioGroup';
+import WizardStepLayout from '../../../components/WizardStepLayout';
+import { SCENARIO_ROUTE_OPTIONS } from '../../../constants/seedData';
+import { useWizardGuard } from '../../../hooks/useWizardGuard';
+import { useJobStore } from '../../../store/jobStore';
+import type { ScenarioRouteId } from '../../../types';
+import { recommendScenarioRoute } from '../../../utils/scenario';
+import { advanceToNextStep, getPrevStepId, getStepNumber, jobStepPath } from '../../../utils/wizard';
+
+const STEP_ID = 'scenario';
+
+export default function ScenarioScreen() {
+  const { id, job, readOnly } = useWizardGuard('scenario');
+  const selectScenarioRoute = useJobStore((s) => s.selectScenarioRoute);
+  const updateJob = useJobStore((s) => s.updateJob);
+  const setCurrentStep = useJobStore((s) => s.setCurrentStep);
+
+  const [selected, setSelected] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!job) return;
+    const current = job.scenarioRoutes.find((r) => r.selected);
+    if (current) setSelected(current.id);
+    else {
+      const rec = recommendScenarioRoute(job);
+      if (rec) setSelected(rec);
+    }
+  }, [job?.id]);
+
+  if (!job) return null;
+
+  const recommended = recommendScenarioRoute(job);
+  const routeOptions = SCENARIO_ROUTE_OPTIONS.map((r) => ({
+    id: r.id,
+    label: `${r.id}. ${r.label}`,
+  }));
+
+  const handleNext = () => {
+    if (readOnly) {
+      advanceToNextStep(id, STEP_ID, setCurrentStep);
+      return;
+    }
+    if (!selected) {
+      setError('Select a scenario route.');
+      return;
+    }
+    selectScenarioRoute(id, selected as ScenarioRouteId);
+    updateJob(id, { status: 'awaiting-approval', permitStatus: 'awaiting-approval' });
+    setCurrentStep(id, 'hold-rams');
+    router.push(jobStepPath(id, 'hold-rams'));
+  };
+
+  const handleBack = () => {
+    const prev = getPrevStepId('scenario');
+    if (prev) router.push(jobStepPath(id, prev));
+  };
+
+  return (
+    <WizardStepLayout
+      title="Scenario Route"
+      stepNumber={getStepNumber('scenario')}
+      readOnly={readOnly}
+      onBack={handleBack}
+      onNext={handleNext}
+    >
+      {recommended && (
+        <View style={styles.hint}>
+          <Text style={styles.hintText}>
+            Recommended route: {recommended} —{' '}
+            {SCENARIO_ROUTE_OPTIONS.find((r) => r.id === recommended)?.label}
+          </Text>
+        </View>
+      )}
+
+      <SingleSelectRadioGroup
+        title="Select scenario route"
+        options={routeOptions}
+        selected={selected}
+        onChange={setSelected}
+        disabled={readOnly}
+      />
+
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </WizardStepLayout>
+  );
+}
+
+const styles = StyleSheet.create({
+  hint: { backgroundColor: '#e8f5e9', padding: 12, borderRadius: 8 },
+  hintText: { color: '#2e7d32', fontSize: 14 },
+  error: { color: '#c00', fontSize: 14 },
+});

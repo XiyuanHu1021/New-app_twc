@@ -14,6 +14,7 @@ interface PersonSelectionDrawerProps {
   selectedPersonIds: string[];
   suggestedPersonIds: string[];
   viewPersonId?: string | null;
+  selectionMode?: 'multiple' | 'single';
   onClose: () => void;
   onApply: (personIds: string[]) => void;
 }
@@ -28,12 +29,14 @@ function PersonCertificationsDetail({
   onBack,
   onToggleSelect,
   viewOnly,
+  singleMode,
 }: {
   personId: string;
   selected: boolean;
   onBack: () => void;
   onToggleSelect: () => void;
   viewOnly?: boolean;
+  singleMode?: boolean;
 }) {
   const person = getCertifiedPerson(personId);
   const [pdfCertTitle, setPdfCertTitle] = useState<string | null>(null);
@@ -67,7 +70,13 @@ function PersonCertificationsDetail({
       {!viewOnly ? (
         <Pressable style={styles.confirmBtn} onPress={onToggleSelect}>
           <Text style={styles.confirmBtnText}>
-            {selected ? 'Remove from selection' : 'Add to selection'}
+            {singleMode
+              ? selected
+                ? 'Remove selection'
+                : 'Select for role'
+              : selected
+                ? 'Remove from selection'
+                : 'Add to selection'}
           </Text>
         </Pressable>
       ) : null}
@@ -92,7 +101,9 @@ export default function PersonSelectionDrawer({
   viewPersonId,
   onClose,
   onApply,
+  selectionMode = 'multiple',
 }: PersonSelectionDrawerProps) {
+  const singleMode = selectionMode === 'single';
   const [draftIds, setDraftIds] = useState<string[]>(selectedPersonIds);
   const [detailPersonId, setDetailPersonId] = useState<string | null>(null);
 
@@ -104,9 +115,12 @@ export default function PersonSelectionDrawer({
   }, [visible, selectedPersonIds, viewPersonId]);
 
   const togglePerson = (personId: string) => {
-    setDraftIds((prev) =>
-      prev.includes(personId) ? prev.filter((id) => id !== personId) : [...prev, personId],
-    );
+    setDraftIds((prev) => {
+      if (singleMode) {
+        return prev.includes(personId) ? [] : [personId];
+      }
+      return prev.includes(personId) ? prev.filter((id) => id !== personId) : [...prev, personId];
+    });
   };
 
   const addSuggested = (personId: string) => {
@@ -137,6 +151,7 @@ export default function PersonSelectionDrawer({
           personId={activeDetailId}
           selected={draftIds.includes(activeDetailId)}
           viewOnly={viewOnly}
+          singleMode={singleMode}
           onBack={handleClose}
           onToggleSelect={() => togglePerson(activeDetailId)}
         />
@@ -189,7 +204,13 @@ export default function PersonSelectionDrawer({
           </ScrollView>
 
           <View style={styles.footer}>
-            <Text style={styles.selectionCount}>{draftIds.length} selected</Text>
+            <Text style={styles.selectionCount}>
+              {singleMode
+                ? draftIds.length === 1
+                  ? '1 selected'
+                  : '0 selected'
+                : `${draftIds.length} selected`}
+            </Text>
             <Pressable
               style={styles.applyBtn}
               onPress={() => {

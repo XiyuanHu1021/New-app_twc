@@ -73,8 +73,7 @@ export default function HoldRamsScreen() {
       onNext={handleNext}
     >
       <Text style={styles.l101Note}>
-        L101 paras 138–139: formal client check that the safe system of work is in place before
-        entry. Send for client approval even after documents are complete.
+        Client check that the safe system of work is in place before entry.
       </Text>
 
       <Text style={styles.summary}>
@@ -91,14 +90,6 @@ export default function HoldRamsScreen() {
         </View>
       )}
 
-      {!readOnly && hp.state === 'pending' ? (
-        <Pressable style={styles.mockBtn} onPress={handleMockApprove}>
-          <Text style={styles.mockBtnText}>Mock approve</Text>
-        </Pressable>
-      ) : null}
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
       <HoldPointCard
         holdPoint={hp}
         variant="contractor"
@@ -109,6 +100,14 @@ export default function HoldRamsScreen() {
         onApprove={() => {}}
         onReject={() => {}}
       />
+
+      {!readOnly && hp.state === 'pending' ? (
+        <Pressable style={styles.mockBtn} onPress={handleMockApprove}>
+          <Text style={styles.mockBtnText}>Mock approve</Text>
+        </Pressable>
+      ) : null}
+
+      {error ? <Text style={styles.error}>{error}</Text> : null}
     </WizardStepLayout>
   );
 }

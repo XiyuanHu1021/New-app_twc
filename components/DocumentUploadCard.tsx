@@ -1,4 +1,3 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -10,6 +9,7 @@ import {
 } from 'react-native';
 import { APPROVAL_EMAIL_OPTIONS } from '../constants/seedData';
 import type { DocumentStatus, DocumentSubmission } from '../types';
+import { mockUploadFileName, simulateMockUpload } from '../utils/mockUpload';
 import BottomDrawer from './BottomDrawer';
 
 interface DocumentUploadCardProps {
@@ -83,20 +83,18 @@ export default function DocumentUploadCard({
   const canSubmit =
     hasFile && !readOnly && doc.status === 'not-started';
 
-  const pickDocument = async () => {
+  const mockUpload = async () => {
     if (readOnly || uploading) return;
     setUploadError('');
     setUploading(true);
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        copyToCacheDirectory: true,
-        multiple: false,
+      await simulateMockUpload();
+      onFileUpload({
+        uploadedFileName: mockUploadFileName('document', label),
+        status: 'not-started',
       });
-      if (result.canceled) return;
-      const fileName = result.assets[0]?.name ?? 'document';
-      onFileUpload({ uploadedFileName: fileName, status: 'not-started' });
     } catch {
-      setUploadError('Could not open file picker. Try again.');
+      setUploadError('Upload failed. Try again.');
     } finally {
       setUploading(false);
     }
@@ -151,19 +149,26 @@ export default function DocumentUploadCard({
       {expanded ? (
         <View style={styles.body}>
           <Pressable
-            style={[styles.uploadArea, readOnly && styles.uploadAreaDisabled]}
-            onPress={() => void pickDocument()}
+            style={[
+              styles.uploadArea,
+              hasFile && styles.uploadAreaDone,
+              readOnly && styles.uploadAreaDisabled,
+            ]}
+            onPress={() => void mockUpload()}
             disabled={readOnly || uploading}
           >
             {uploading ? (
-              <ActivityIndicator color="#999" size="small" />
+              <>
+                <ActivityIndicator color="#0066cc" size="small" />
+                <Text style={styles.uploadHint}>Uploading…</Text>
+              </>
             ) : (
               <>
                 <Text style={styles.uploadTitle}>
                   {hasFile ? 'Tap to replace file' : 'Tap to upload'}
                 </Text>
                 {hasFile ? (
-                  <Text style={styles.uploadFileName} numberOfLines={1}>
+                  <Text style={[styles.uploadFileName, styles.uploadFileNameDone]} numberOfLines={1}>
                     {doc.uploadedFileName}
                   </Text>
                 ) : (
@@ -175,7 +180,12 @@ export default function DocumentUploadCard({
           {uploadError ? <Text style={styles.error}>{uploadError}</Text> : null}
 
           <View style={styles.approvalSection}>
-            <Text style={styles.fieldLabel}>Approver email</Text>
+            <View style={styles.labelRow}>
+              <Text style={styles.fieldLabel}>Approver email</Text>
+              <View style={styles.optionalBadge}>
+                <Text style={styles.optionalBadgeText}>Optional</Text>
+              </View>
+            </View>
             <TextInput
               style={styles.emailInput}
               placeholder="Enter email"
@@ -205,7 +215,7 @@ export default function DocumentUploadCard({
                   <ActivityIndicator color="#0066cc" />
                 ) : (
                   <Text style={[styles.submitBtnText, !canSubmit && styles.submitBtnTextDisabled]}>
-                    Send to approve
+                    Submit
                   </Text>
                 )}
               </Pressable>
@@ -285,11 +295,24 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   uploadAreaDisabled: { opacity: 0.6 },
+  uploadAreaDone: {
+    borderColor: '#a5d6a7',
+    backgroundColor: '#f1f8f4',
+  },
   uploadTitle: { fontSize: 13, fontWeight: '600', color: '#555' },
   uploadFileName: { fontSize: 12, color: '#777', maxWidth: '100%' },
+  uploadFileNameDone: { color: '#2e7d32', fontWeight: '600' },
   uploadHint: { fontSize: 11, color: '#aaa' },
   approvalSection: { gap: 6 },
   fieldLabel: { fontSize: 12, fontWeight: '600', color: '#777' },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  optionalBadge: {
+    backgroundColor: '#f0f0f0',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  optionalBadgeText: { fontSize: 10, color: '#888', fontWeight: '600' },
   emailInput: {
     borderWidth: 1,
     borderColor: '#e8e8e8',

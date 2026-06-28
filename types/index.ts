@@ -9,6 +9,7 @@ export type JobStatus =
   | 'awaiting-approval'
   | 'approved'
   | 'active'
+  | 'in-practical'
   | 'suspended'
   | 'completed'
   | 'closed';
@@ -70,6 +71,20 @@ export type SpecifiedRiskType =
   | 'drowning-liquid-level'
   | 'free-flowing-solid-or-entrapment';
 
+export interface Figure1Confirmations {
+  enclosure: boolean;
+  specifiedRisks: boolean;
+  workIntroducesRisk: boolean;
+  entryDecision: boolean;
+}
+
+export const DEFAULT_FIGURE1_CONFIRMATIONS: Figure1Confirmations = {
+  enclosure: false,
+  specifiedRisks: false,
+  workIntroducesRisk: false,
+  entryDecision: false,
+};
+
 export interface ScopeOfWork {
   workTypes: WorkScopeType[];
   isSubstantiallyEnclosed: boolean | null;
@@ -86,6 +101,8 @@ export interface ScopeOfWork {
     safeSystemOfWorkInPlace: boolean;
     rescueArrangementsReady: boolean;
   };
+  /** Explicit Confirm taps on the Entry Decision (Figure 1) sub-steps */
+  figure1Confirmations: Figure1Confirmations;
 }
 
 // ─── Confined space classification ──────────────────────────────

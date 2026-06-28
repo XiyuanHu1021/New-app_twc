@@ -72,7 +72,7 @@ export const L101_SECTIONS: L101Section[] = [
     title: 'Regulation 5 — Emergency arrangements',
     paragraph: 'Para 147, page 34',
     page: 34,
-    stepIds: ['entry', 'rescue-confirmation', 'close'],
+    stepIds: ['entry', 'close'],
   },
 ];
 

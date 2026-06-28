@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import SingleSelectRadioGroup from '../../../components/SingleSelectRadioGroup';
 import WizardStepLayout from '../../../components/WizardStepLayout';
 import { SCENARIO_ROUTE_OPTIONS } from '../../../constants/seedData';
@@ -19,6 +19,7 @@ export default function ScenarioScreen() {
   const updateJob = useJobStore((s) => s.updateJob);
   const recordStepProgress = useJobStore((s) => s.recordStepProgress);
   const setCurrentStep = useJobStore((s) => s.setCurrentStep);
+  const mockSelectScenarioRoute = useJobStore((s) => s.mockSelectScenarioRoute);
   const { error, setError } = useWizardNext(STEP_ID);
 
   const [selected, setSelected] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export default function ScenarioScreen() {
       const rec = recommendScenarioRoute(job);
       if (rec) setSelected(rec);
     }
-  }, [job?.id]);
+  }, [job?.scenarioRoutes]);
 
   if (!job) return null;
 
@@ -82,7 +83,7 @@ export default function ScenarioScreen() {
       onNext={handleNext}
     >
       <Text style={styles.l101Note}>
-        Select the scenario route based on the L101 risk assessment and hazard profile.
+        Select the scenario route based on the risk assessment and hazard profile.
       </Text>
 
       {recommended && (
@@ -102,6 +103,12 @@ export default function ScenarioScreen() {
         disabled={readOnly}
       />
 
+      {!readOnly ? (
+        <Pressable style={styles.mockBtn} onPress={() => mockSelectScenarioRoute(id)}>
+          <Text style={styles.mockBtnText}>Mock select route</Text>
+        </Pressable>
+      ) : null}
+
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </WizardStepLayout>
   );
@@ -111,5 +118,16 @@ const styles = StyleSheet.create({
   l101Note: { fontSize: 14, color: '#666', lineHeight: 20 },
   hint: { backgroundColor: '#e8f5e9', padding: 12, borderRadius: 8 },
   hintText: { color: '#2e7d32', fontSize: 14 },
+  mockBtn: {
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderStyle: 'dashed',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  mockBtnText: { fontSize: 14, color: '#666', fontWeight: '600' },
   error: { color: '#c00', fontSize: 14 },
 });

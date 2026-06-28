@@ -63,9 +63,9 @@ export default function SetupScreen() {
       onNext={handleNext}
     >
       <Text style={styles.hint}>
-        L101 paras 82d–82t: confirm permit precautions before entry. Each item requires a photo;
-        emergency rescue arrangements also require a signature. Test atmosphere in order: oxygen,
-        then flammable gases, then toxic gases (para 96).
+        Confirm all pre-entry precautions. Each checklist item needs a photo; emergency rescue
+        arrangements also need a signature. Test atmosphere in order: oxygen, flammable gases, then
+        toxic gases.
       </Text>
 
       {SETUP_CHECKLIST_SECTIONS.map((section) => {
@@ -125,7 +125,7 @@ export default function SetupScreen() {
       </View>
 
       <View style={styles.block}>
-        <Text style={styles.label}>Initial gas reading (required — L101 para 89)</Text>
+        <Text style={styles.label}>Initial gas reading (required)</Text>
         {!readOnly && <GasReadingRow onSave={(reading) => addGasReading(id, reading)} />}
         {job.entryLog.gasReadings.map((r) => (
           <GasReadingRow key={r.id} reading={r} readOnly />

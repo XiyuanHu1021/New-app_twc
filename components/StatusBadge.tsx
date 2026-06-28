@@ -14,6 +14,7 @@ const COLORS: Record<string, { bg: string; text: string }> = {
   'awaiting-approval': { bg: '#fff8e1', text: '#f57f17' },
   approved: { bg: '#e8f5e9', text: '#2e7d32' },
   active: { bg: '#c8e6c9', text: '#1b5e20' },
+  'in-practical': { bg: '#e3f2fd', text: '#1565c0' },
   suspended: { bg: '#ffe0b2', text: '#e65100' },
   completed: { bg: '#b3e5fc', text: '#0277bd' },
   closed: { bg: '#cfd8dc', text: '#37474f' },

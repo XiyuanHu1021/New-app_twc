@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import MultiSelectChecklist from '../../../components/MultiSelectChecklist';
 import SetupSignatureSection from '../../../components/SetupSignatureSection';
 import WizardStepLayout from '../../../components/WizardStepLayout';
@@ -19,6 +19,7 @@ export default function CloseScreen() {
   const updateClosure = useJobStore((s) => s.updateClosure);
   const updateJob = useJobStore((s) => s.updateJob);
   const recordStepProgress = useJobStore((s) => s.recordStepProgress);
+  const mockCompleteClosure = useJobStore((s) => s.mockCompleteClosure);
   const [error, setError] = useState('');
 
   if (!job) return null;
@@ -79,7 +80,7 @@ export default function CloseScreen() {
       nextLabel="Finish"
     >
       <Text style={styles.hint}>
-        L101 para 140: the permit-to-work should be cancelled once operations have finished.
+        Cancel the permit once operations have finished and hand over the area.
       </Text>
 
       <MultiSelectChecklist
@@ -134,6 +135,12 @@ export default function CloseScreen() {
         />
       </View>
 
+      {!readOnly ? (
+        <Pressable style={styles.mockBtn} onPress={() => mockCompleteClosure(id)}>
+          <Text style={styles.mockBtnText}>Mock complete closure</Text>
+        </Pressable>
+      ) : null}
+
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </WizardStepLayout>
   );
@@ -161,5 +168,16 @@ const styles = StyleSheet.create({
     borderColor: '#2e7d32',
     backgroundColor: '#e8f5e9',
   },
+  mockBtn: {
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderStyle: 'dashed',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  mockBtnText: { fontSize: 14, color: '#666', fontWeight: '600' },
   error: { color: '#c00', fontSize: 14 },
 });

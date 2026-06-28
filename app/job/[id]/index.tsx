@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import HoldPointCard from '../../../components/HoldPointCard';
@@ -7,6 +7,7 @@ import { WIZARD_STEPS } from '../../../constants/seedData';
 import { useJob, useJobId } from '../../../hooks/useJob';
 import { useJobStore } from '../../../store/jobStore';
 import { getJobDisplayStatus, isHistoryJob, isJobReadyToComplete } from '../../../utils/jobStatus';
+import { confirmDeleteJob } from '../../../utils/confirmDialog';
 import { formatDate, getStepDisplayColor, getStepDisplayState, getStepDisplayTextColor, isTerminalJob, jobStepPath } from '../../../utils/wizard';
 
 export default function JobOverviewScreen() {
@@ -46,21 +47,25 @@ export default function JobOverviewScreen() {
   };
 
   const handleDelete = () => {
-    Alert.alert('Delete job', `Delete "${job.title}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          deleteJob(id);
-          router.replace('/');
-        },
-      },
-    ]);
+    confirmDeleteJob(job.title, () => {
+      deleteJob(id);
+      router.replace('/');
+    });
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <>
+      <Stack.Screen
+        options={{
+          title: 'Job details',
+          headerRight: () => (
+            <Pressable onPress={handleDelete} style={styles.headerDeleteBtn} hitSlop={8}>
+              <Text style={styles.headerDeleteText}>Delete</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>{job.title}</Text>
         <Text style={styles.meta}>{job.location}</Text>
@@ -156,6 +161,7 @@ export default function JobOverviewScreen() {
         </Pressable>
       </ScrollView>
     </SafeAreaView>
+    </>
   );
 }
 
@@ -230,4 +236,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   deleteBtnText: { color: '#c62828', fontWeight: '600' },
+  headerDeleteBtn: { paddingHorizontal: 4, paddingVertical: 6 },
+  headerDeleteText: { color: '#c62828', fontSize: 16, fontWeight: '600' },
 });

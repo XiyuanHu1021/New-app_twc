@@ -8,7 +8,7 @@ export default function JobIdLayout() {
         contentStyle: { backgroundColor: '#fff', flex: 1 },
       }}
     >
-      <Stack.Screen name="index" options={{ title: 'Job Overview', headerShown: true }} />
+      <Stack.Screen name="index" options={{ headerShown: true }} />
       <Stack.Screen name="scope" options={{ headerShown: false }} />
       <Stack.Screen name="scope-entry" options={{ headerShown: false }} />
       <Stack.Screen name="classification" options={{ headerShown: false }} />
@@ -19,7 +19,6 @@ export default function JobIdLayout() {
       <Stack.Screen name="setup" options={{ headerShown: false }} />
       <Stack.Screen name="hold-entry" options={{ headerShown: false }} />
       <Stack.Screen name="entry" options={{ headerShown: false }} />
-      <Stack.Screen name="rescue-confirmation" options={{ headerShown: false }} />
       <Stack.Screen name="close" options={{ headerShown: false }} />
     </Stack>
   );

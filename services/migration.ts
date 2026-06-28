@@ -1,6 +1,9 @@
 import { getPermitElementForDocument } from '../constants/l101';
+import { CURRENT_SCHEMA_VERSION } from '../constants/schema';
+import { DEMO_JOBS } from '../constants/demoJobs';
 import { CERTIFIED_PEOPLE, DOCUMENT_OPTIONS, SETUP_CHECKLIST_OPTIONS } from '../constants/seedData';
 import type { DocumentSubmission, HoldPoint, Job, TrainingRecord } from '../types';
+import { DEFAULT_FIGURE1_CONFIRMATIONS } from '../types';
 import { syncScopeConfinedSpace } from '../utils/l101';
 import { createDefaultSetup, defaultSetupItem } from '../utils/setup';
 
@@ -8,17 +11,21 @@ import { syncJobListStatus } from '../utils/jobStatus';
 
 import { getStepIndex } from '../utils/wizard';
 
-const CURRENT_SCHEMA_VERSION = 8;
-
 function migrateWizardProgress(job: Job): Pick<Job, 'currentStep' | 'furthestStepIndex' | 'stepOutcomes'> {
   let currentStep = job.currentStep;
   if (currentStep === 'hold-completion') {
     currentStep = 'close';
   }
+  if (currentStep === 'rescue-confirmation') {
+    currentStep = 'entry';
+  }
 
   const stepOutcomes = { ...job.stepOutcomes };
   if (stepOutcomes['hold-completion']) {
     delete stepOutcomes['hold-completion'];
+  }
+  if (stepOutcomes['rescue-confirmation']) {
+    delete stepOutcomes['rescue-confirmation'];
   }
 
   const furthestStepIndex = Math.max(
@@ -85,6 +92,16 @@ function migrateScope(job: Job): Job['scope'] {
     isSubstantiallyEnclosed: scope.isSubstantiallyEnclosed ?? (scope.isConfinedSpace === false ? false : null),
     specifiedRisks: scope.specifiedRisks ?? (scope.isConfinedSpace === true ? ['gas-fume-vapour-or-lack-of-oxygen' as const] : []),
     workIntroducesSpecifiedRisk: scope.workIntroducesSpecifiedRisk ?? null,
+    figure1Confirmations:
+      scope.figure1Confirmations ??
+      (job.stepOutcomes['scope-entry'] === 'complete' || job.stepOutcomes['scope-entry'] === 'skipped'
+        ? {
+            enclosure: true,
+            specifiedRisks: true,
+            workIntroducesRisk: true,
+            entryDecision: true,
+          }
+        : { ...DEFAULT_FIGURE1_CONFIRMATIONS }),
   };
 
   return syncScopeConfinedSpace(migrated);
@@ -139,6 +156,7 @@ function migrateRoleAppointments(
 function migrateHoldPoints(holdPoints: HoldPoint[]): HoldPoint[] {
   return holdPoints.map((hp) => ({
     ...hp,
+    label: 'CLIENT HOLD POINT',
     approvalEmail: hp.approvalEmail ?? null,
     submittedAt: hp.submittedAt ?? null,
   }));
@@ -212,6 +230,11 @@ export function migrateJob(job: Job): Job {
 }
 
 export function migrateJobs(jobs: Job[]): Job[] {
+  const needsDemoSeed =
+    jobs.length === 0 || jobs.some((j) => (j.schemaVersion ?? 1) < CURRENT_SCHEMA_VERSION);
+  if (needsDemoSeed) {
+    return DEMO_JOBS.map(migrateJob);
+  }
   return jobs.map(migrateJob);
 }
 

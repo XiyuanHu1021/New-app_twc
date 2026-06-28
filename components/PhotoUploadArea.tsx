@@ -1,6 +1,6 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { mockUploadFileName, simulateMockUpload } from '../utils/mockUpload';
 
 interface PhotoUploadAreaProps {
   photoFileName: string | null;
@@ -16,21 +16,15 @@ export default function PhotoUploadArea({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
-  const pickPhoto = async () => {
+  const mockUpload = async () => {
     if (readOnly || uploading) return;
     setError('');
     setUploading(true);
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: 'image/*',
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      if (result.canceled) return;
-      const fileName = result.assets[0]?.name ?? 'photo.jpg';
-      onPhotoSelected(fileName);
+      await simulateMockUpload();
+      onPhotoSelected(mockUploadFileName('photo'));
     } catch {
-      setError('Could not open photo picker. Try again.');
+      setError('Upload failed. Try again.');
     } finally {
       setUploading(false);
     }
@@ -40,12 +34,15 @@ export default function PhotoUploadArea({
     <View style={styles.wrap}>
       <Text style={styles.label}>Photo (required)</Text>
       <Pressable
-        style={[styles.area, readOnly && styles.areaDisabled]}
-        onPress={() => void pickPhoto()}
+        style={[styles.area, photoFileName && styles.areaUploaded, readOnly && styles.areaDisabled]}
+        onPress={() => void mockUpload()}
         disabled={readOnly || uploading}
       >
         {uploading ? (
-          <ActivityIndicator color="#999" size="small" />
+          <>
+            <ActivityIndicator color="#0066cc" size="small" />
+            <Text style={styles.hint}>Uploading…</Text>
+          </>
         ) : (
           <>
             <Text style={styles.title}>
@@ -56,7 +53,7 @@ export default function PhotoUploadArea({
                 {photoFileName}
               </Text>
             ) : (
-              <Text style={styles.hint}>Camera or gallery image</Text>
+              <Text style={styles.hint}>JPG or PNG</Text>
             )}
           </>
         )}
@@ -79,11 +76,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 10,
-    gap: 2,
+    gap: 4,
+  },
+  areaUploaded: {
+    borderColor: '#a5d6a7',
+    backgroundColor: '#f1f8f4',
   },
   areaDisabled: { opacity: 0.6 },
   title: { fontSize: 13, fontWeight: '600', color: '#555' },
-  fileName: { fontSize: 12, color: '#777', maxWidth: '100%' },
+  fileName: { fontSize: 12, color: '#2e7d32', fontWeight: '600', maxWidth: '100%' },
   hint: { fontSize: 11, color: '#aaa' },
   error: { fontSize: 12, color: '#c00' },
 });

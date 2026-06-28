@@ -13,6 +13,7 @@ import type { PreEntryGateKey } from '../../../constants/seedData';
 import { useWizardGuard } from '../../../hooks/useWizardGuard';
 import { useJobStore } from '../../../store/jobStore';
 import type { NoEntryMethod, ScopeOfWork, SpecifiedRiskType } from '../../../types';
+import { DEFAULT_FIGURE1_CONFIRMATIONS } from '../../../types';
 import { syncScopeConfinedSpace } from '../../../utils/l101';
 import {
   advanceToNextStep,
@@ -151,11 +152,15 @@ export default function ScopeEntryScreen() {
   const updateJob = useJobStore((s) => s.updateJob);
   const setCurrentStep = useJobStore((s) => s.setCurrentStep);
   const recordStepProgress = useJobStore((s) => s.recordStepProgress);
+  const mockFillScopeEntry = useJobStore((s) => s.mockFillScopeEntry);
 
   const [enclosureConfirmed, setEnclosureConfirmed] = useState(false);
   const [risksConfirmed, setRisksConfirmed] = useState(false);
   const [workIntroducesConfirmed, setWorkIntroducesConfirmed] = useState(false);
   const [entryDecisionConfirmed, setEntryDecisionConfirmed] = useState(false);
+  const [draftEnclosed, setDraftEnclosed] = useState<boolean | null>(null);
+  const [draftSpecifiedRisks, setDraftSpecifiedRisks] = useState<SpecifiedRiskType[]>([]);
+  const [draftWorkIntroduces, setDraftWorkIntroduces] = useState<boolean | null>(null);
   const [entryAnswer, setEntryAnswer] = useState<string | null>(null);
   const [noEntryMethods, setNoEntryMethods] = useState<NoEntryMethod[]>([]);
   const [gates, setGates] = useState<ScopeOfWork['preEntryGates']>({
@@ -191,23 +196,18 @@ export default function ScopeEntryScreen() {
     }
 
     const s = job.scope;
+    const c = s.figure1Confirmations ?? DEFAULT_FIGURE1_CONFIRMATIONS;
     setEntryAnswer(s.entryAvoidable === null ? null : s.entryAvoidable ? 'yes' : 'no');
     setNoEntryMethods(s.noEntryMethods);
     setGates(s.preEntryGates);
-
-    const encConfirmed = s.isSubstantiallyEnclosed !== null;
-    const enclosed = s.isSubstantiallyEnclosed === true;
-    const risksDone =
-      enclosed &&
-      (s.specifiedRisks.length > 0 || s.workIntroducesSpecifiedRisk !== null);
-    const workDone = enclosed && s.specifiedRisks.length === 0 && s.workIntroducesSpecifiedRisk !== null;
-    const entryDone = s.isConfinedSpace === true && s.entryAvoidable !== null;
-
-    setEnclosureConfirmed(encConfirmed);
-    setRisksConfirmed(risksDone);
-    setWorkIntroducesConfirmed(workDone);
-    setEntryDecisionConfirmed(entryDone);
-  }, [job?.id, id]);
+    setDraftEnclosed(s.isSubstantiallyEnclosed);
+    setDraftSpecifiedRisks(s.specifiedRisks);
+    setDraftWorkIntroduces(s.workIntroducesSpecifiedRisk);
+    setEnclosureConfirmed(c.enclosure);
+    setRisksConfirmed(c.specifiedRisks);
+    setWorkIntroducesConfirmed(c.workIntroducesRisk);
+    setEntryDecisionConfirmed(c.entryDecision);
+  }, [job?.id, id, job?.scope.figure1Confirmations]);
 
   if (!job) {
     return (
@@ -231,10 +231,16 @@ export default function ScopeEntryScreen() {
         (scope.specifiedRisks.length > 0 || workIntroducesConfirmed)));
 
   const persistScope = (patch: Partial<ScopeOfWork>) => {
-    const next = syncScopeConfinedSpace({ ...scope, ...patch });
+    const next = syncScopeConfinedSpace({
+      ...scope,
+      figure1Confirmations: scope.figure1Confirmations ?? DEFAULT_FIGURE1_CONFIRMATIONS,
+      ...patch,
+    });
     updateScope(id, next);
     return next;
   };
+
+  const resetConfirmations = () => ({ ...DEFAULT_FIGURE1_CONFIRMATIONS });
 
   const finishNotConfinedSpace = () => {
     const synced = syncScopeConfinedSpace({
@@ -254,70 +260,126 @@ export default function ScopeEntryScreen() {
 
   const handleEnclosureSelect = (answer: string) => {
     if (readOnly || enclosureConfirmed) return;
-    const enclosed = answer === 'yes';
-    persistScope({
-      isSubstantiallyEnclosed: enclosed,
-      specifiedRisks: enclosed ? scope.specifiedRisks : [],
-      workIntroducesSpecifiedRisk: enclosed ? scope.workIntroducesSpecifiedRisk : null,
-    });
+    setDraftEnclosed(answer === 'yes');
   };
 
   const handleConfirmEnclosure = () => {
     if (readOnly) return;
     setError('');
-    if (scope.isSubstantiallyEnclosed === null) {
+    if (draftEnclosed === null) {
       setError('Select Yes or No for whether the space is substantially enclosed.');
       return;
     }
+    const enclosed = draftEnclosed;
+    persistScope({
+      isSubstantiallyEnclosed: enclosed,
+      specifiedRisks: enclosed ? [] : [],
+      workIntroducesSpecifiedRisk: enclosed ? null : null,
+      entryAvoidable: null,
+      noEntryMethods: [],
+      figure1Confirmations: {
+        ...DEFAULT_FIGURE1_CONFIRMATIONS,
+        enclosure: true,
+      },
+    });
+    if (enclosed) {
+      setDraftSpecifiedRisks([]);
+      setDraftWorkIntroduces(null);
+    }
+    setRisksConfirmed(false);
+    setWorkIntroducesConfirmed(false);
+    setEntryDecisionConfirmed(false);
+    setEntryAnswer(null);
     setEnclosureConfirmed(true);
   };
 
   const handleUndoEnclosure = () => {
     if (readOnly) return;
     resetFromEnclosure();
+    setDraftEnclosed(null);
+    setDraftSpecifiedRisks([]);
+    setDraftWorkIntroduces(null);
     persistScope({
       isSubstantiallyEnclosed: null,
       specifiedRisks: [],
       workIntroducesSpecifiedRisk: null,
       entryAvoidable: null,
       noEntryMethods: [],
+      figure1Confirmations: resetConfirmations(),
     });
   };
 
   const handleSpecifiedRisksChange = (risks: SpecifiedRiskType[]) => {
     if (readOnly || risksConfirmed) return;
-    persistScope({ specifiedRisks: risks });
+    setDraftSpecifiedRisks(risks);
   };
 
   const handleConfirmRisks = () => {
     if (readOnly) return;
     setError('');
+    persistScope({
+      specifiedRisks: draftSpecifiedRisks,
+      workIntroducesSpecifiedRisk:
+        draftSpecifiedRisks.length > 0 ? scope.workIntroducesSpecifiedRisk : null,
+      entryAvoidable: null,
+      noEntryMethods: [],
+      figure1Confirmations: {
+        ...(scope.figure1Confirmations ?? DEFAULT_FIGURE1_CONFIRMATIONS),
+        specifiedRisks: true,
+        workIntroducesRisk: false,
+        entryDecision: false,
+      },
+    });
+    setDraftWorkIntroduces(draftSpecifiedRisks.length > 0 ? null : draftWorkIntroduces);
+    setWorkIntroducesConfirmed(false);
+    setEntryDecisionConfirmed(false);
+    setEntryAnswer(null);
     setRisksConfirmed(true);
   };
 
   const handleUndoRisks = () => {
     if (readOnly) return;
     resetFromRisks();
+    setDraftSpecifiedRisks([]);
+    setDraftWorkIntroduces(null);
     persistScope({
       specifiedRisks: [],
       workIntroducesSpecifiedRisk: null,
       entryAvoidable: null,
       noEntryMethods: [],
+      figure1Confirmations: {
+        ...(scope.figure1Confirmations ?? DEFAULT_FIGURE1_CONFIRMATIONS),
+        specifiedRisks: false,
+        workIntroducesRisk: false,
+        entryDecision: false,
+      },
     });
   };
 
   const handleWorkIntroducesSelect = (answer: string) => {
     if (readOnly || workIntroducesConfirmed) return;
-    persistScope({ workIntroducesSpecifiedRisk: answer === 'yes' });
+    setDraftWorkIntroduces(answer === 'yes');
   };
 
   const handleConfirmWorkIntroduces = () => {
     if (readOnly) return;
     setError('');
-    if (scope.workIntroducesSpecifiedRisk === null) {
+    if (draftWorkIntroduces === null) {
       setError('Select whether work will introduce a specified risk.');
       return;
     }
+    persistScope({
+      workIntroducesSpecifiedRisk: draftWorkIntroduces,
+      entryAvoidable: null,
+      noEntryMethods: [],
+      figure1Confirmations: {
+        ...(scope.figure1Confirmations ?? DEFAULT_FIGURE1_CONFIRMATIONS),
+        workIntroducesRisk: true,
+        entryDecision: false,
+      },
+    });
+    setEntryDecisionConfirmed(false);
+    setEntryAnswer(null);
     setWorkIntroducesConfirmed(true);
   };
 
@@ -325,7 +387,17 @@ export default function ScopeEntryScreen() {
     if (readOnly) return;
     setWorkIntroducesConfirmed(false);
     resetFromEntry();
-    persistScope({ workIntroducesSpecifiedRisk: null, entryAvoidable: null, noEntryMethods: [] });
+    setDraftWorkIntroduces(null);
+    persistScope({
+      workIntroducesSpecifiedRisk: null,
+      entryAvoidable: null,
+      noEntryMethods: [],
+      figure1Confirmations: {
+        ...(scope.figure1Confirmations ?? DEFAULT_FIGURE1_CONFIRMATIONS),
+        workIntroducesRisk: false,
+        entryDecision: false,
+      },
+    });
   };
 
   const handleConfirmEntryDecision = () => {
@@ -340,6 +412,10 @@ export default function ScopeEntryScreen() {
       entryAvoidable: avoidable,
       noEntryMethods: avoidable ? noEntryMethods : [],
       entryUnavoidableConfirmed: false,
+      figure1Confirmations: {
+        ...(scope.figure1Confirmations ?? DEFAULT_FIGURE1_CONFIRMATIONS),
+        entryDecision: true,
+      },
     });
     setEntryDecisionConfirmed(true);
   };
@@ -347,7 +423,14 @@ export default function ScopeEntryScreen() {
   const handleUndoEntryDecision = () => {
     if (readOnly) return;
     setEntryDecisionConfirmed(false);
-    persistScope({ entryAvoidable: null, noEntryMethods: [] });
+    persistScope({
+      entryAvoidable: null,
+      noEntryMethods: [],
+      figure1Confirmations: {
+        ...(scope.figure1Confirmations ?? DEFAULT_FIGURE1_CONFIRMATIONS),
+        entryDecision: false,
+      },
+    });
     setEntryAnswer(null);
   };
 
@@ -449,15 +532,15 @@ export default function ScopeEntryScreen() {
   };
 
   const enclosureLabel =
-    scope.isSubstantiallyEnclosed === true
+    draftEnclosed === true
       ? 'Substantially enclosed: Yes'
-      : scope.isSubstantiallyEnclosed === false
+      : draftEnclosed === false
         ? 'Substantially enclosed: No'
         : '';
 
   return (
     <WizardStepLayout
-      title="L101 Figure 1 & Entry Decision"
+      title="Entry Decision"
       stepNumber={getStepNumber(STEP_ID)}
       readOnly={readOnly}
       onBack={handleBack}
@@ -478,19 +561,13 @@ export default function ScopeEntryScreen() {
         ) : (
           <>
             <Text style={styles.hint}>
-              L101 para 12: a confined space must be substantially enclosed and have a specified
-              risk present or reasonably foreseeable.
+              A confined space is substantially enclosed and has a specified risk present or
+              reasonably foreseeable.
             </Text>
             <SingleSelectRadioGroup
               title=""
               options={ENCLOSURE_OPTIONS}
-              selected={
-                scope.isSubstantiallyEnclosed === null
-                  ? null
-                  : scope.isSubstantiallyEnclosed
-                    ? 'yes'
-                    : 'no'
-              }
+              selected={draftEnclosed === null ? null : draftEnclosed ? 'yes' : 'no'}
               onChange={handleEnclosureSelect}
               disabled={readOnly}
             />
@@ -502,7 +579,7 @@ export default function ScopeEntryScreen() {
       {/* ── 2. Specified risks (only after enclosure confirmed as Yes) ── */}
       {enclosureConfirmed && isEnclosed && (
         <View style={styles.block}>
-          <Text style={styles.blockTitle}>Specified risks (L101 Reg 1)</Text>
+          <Text style={styles.blockTitle}>Specified risks</Text>
           {risksConfirmed ? (
             <SpecifiedRisksConfirmedBadge
               risks={scope.specifiedRisks}
@@ -519,7 +596,7 @@ export default function ScopeEntryScreen() {
               <MultiSelectChecklist
                 title=""
                 options={SPECIFIED_RISK_OPTIONS}
-                selected={scope.specifiedRisks}
+                selected={draftSpecifiedRisks}
                 onChange={(s) => handleSpecifiedRisksChange(s as SpecifiedRiskType[])}
                 disabled={readOnly}
               />
@@ -535,7 +612,7 @@ export default function ScopeEntryScreen() {
           <Text style={styles.blockTitle}>Will the work introduce a specified risk?</Text>
           {workIntroducesConfirmed ? (
             <ConfirmedBadge onUndo={handleUndoWorkIntroduces} readOnly={readOnly}>
-              {scope.workIntroducesSpecifiedRisk
+              {draftWorkIntroduces
                 ? 'Work will introduce a specified risk: Yes'
                 : 'Work will not introduce a specified risk: No'}
             </ConfirmedBadge>
@@ -545,11 +622,7 @@ export default function ScopeEntryScreen() {
                 title=""
                 options={WORK_INTRODUCES_OPTIONS}
                 selected={
-                  scope.workIntroducesSpecifiedRisk === null
-                    ? null
-                    : scope.workIntroducesSpecifiedRisk
-                      ? 'yes'
-                      : 'no'
+                  draftWorkIntroduces === null ? null : draftWorkIntroduces ? 'yes' : 'no'
                 }
                 onChange={handleWorkIntroducesSelect}
                 disabled={readOnly}
@@ -564,7 +637,7 @@ export default function ScopeEntryScreen() {
       {figure1Complete && isNotConfinedSpace && (
         <View style={styles.infoBox}>
           <Text style={styles.infoText}>
-            Not a confined space under L101 — normal RAMS / permit process applies. Tap Next to
+            Not a confined space — normal RAMS / permit process applies. Tap Next to
             finish.
           </Text>
         </View>
@@ -598,7 +671,7 @@ export default function ScopeEntryScreen() {
       {/* ── 5a. No-entry methods ── */}
       {figure1Complete && isConfinedSpace && entryDecisionConfirmed && entryAvoidable && (
         <View style={styles.block}>
-          <Text style={styles.blockTitle}>No-entry methods (L101 para 72)</Text>
+          <Text style={styles.blockTitle}>No-entry methods</Text>
           <Text style={styles.hint}>Select how the work will be done without entering the space.</Text>
           <MultiSelectChecklist
             title=""
@@ -637,6 +710,12 @@ export default function ScopeEntryScreen() {
           ))}
         </View>
       )}
+
+      {!readOnly ? (
+        <Pressable style={styles.mockBtn} onPress={() => mockFillScopeEntry(id)}>
+          <Text style={styles.mockBtnText}>Mock fill entry decision</Text>
+        </Pressable>
+      ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </WizardStepLayout>
@@ -694,5 +773,16 @@ const styles = StyleSheet.create({
   },
   confirmBtnDisabled: { opacity: 0.4 },
   confirmBtnText: { color: '#fff', fontWeight: '600', fontSize: 15 },
+  mockBtn: {
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderStyle: 'dashed',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  mockBtnText: { fontSize: 14, color: '#666', fontWeight: '600' },
   error: { color: '#c00', fontSize: 14 },
 });

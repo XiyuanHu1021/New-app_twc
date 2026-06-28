@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import MultiSelectChecklist from '../../../components/MultiSelectChecklist';
 import SingleSelectRadioGroup from '../../../components/SingleSelectRadioGroup';
+import WizardAccordionSection from '../../../components/WizardAccordionSection';
 import WizardStepLayout from '../../../components/WizardStepLayout';
 import { HAZARD_OPTIONS, RISK_LEVEL_OPTIONS, SPACE_TYPE_OPTIONS } from '../../../constants/seedData';
 import { useWizardGuard } from '../../../hooks/useWizardGuard';
-import { useWizardNext } from '../../../hooks/useWizardNext';
 import { useJobStore } from '../../../store/jobStore';
+import type { ClassificationField } from '../../../utils/classification';
+import { getClassificationFieldErrors, hasClassificationErrors } from '../../../utils/classification';
 import type { HazardType, RiskLevel, SpaceType } from '../../../types';
 import { attemptWizardNext, getPrevStepId, getStepNumber, jobStepPath } from '../../../utils/wizard';
 
@@ -18,12 +20,15 @@ export default function ClassificationScreen() {
   const updateClassification = useJobStore((s) => s.updateClassification);
   const recordStepProgress = useJobStore((s) => s.recordStepProgress);
   const setCurrentStep = useJobStore((s) => s.setCurrentStep);
-  const { error, setError } = useWizardNext(STEP_ID);
+  const mockFillClassification = useJobStore((s) => s.mockFillClassification);
 
   const [spaceTypes, setSpaceTypes] = useState<SpaceType[]>([]);
   const [hazards, setHazards] = useState<HazardType[]>([]);
   const [riskLevel, setRiskLevel] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
+  const [expandedSection, setExpandedSection] = useState<ClassificationField | null>(null);
+  const [showValidationErrors, setShowValidationErrors] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!job) return;
@@ -31,9 +36,15 @@ export default function ClassificationScreen() {
     setHazards(job.classification.hazards);
     setRiskLevel(job.classification.riskLevel);
     setNotes(job.classification.notes);
-  }, [job?.id]);
+  }, [job?.classification]);
 
   if (!job) return null;
+
+  const fieldErrors = getClassificationFieldErrors({ spaceTypes, hazards, riskLevel });
+
+  const toggleSection = (field: ClassificationField) => {
+    setExpandedSection((prev) => (prev === field ? null : field));
+  };
 
   const handleNext = () => {
     if (!job) return;
@@ -42,12 +53,14 @@ export default function ClassificationScreen() {
       attemptWizardNext(job, id, STEP_ID, true, recordStepProgress, setCurrentStep);
       return;
     }
+
     updateClassification(id, {
       spaceTypes,
       hazards,
       riskLevel: riskLevel as RiskLevel | null,
       notes,
     });
+
     const updatedJob = {
       ...job,
       classification: {
@@ -57,6 +70,17 @@ export default function ClassificationScreen() {
         notes,
       },
     };
+
+    const errors = getClassificationFieldErrors({ spaceTypes, hazards, riskLevel });
+    setShowValidationErrors(true);
+    if (hasClassificationErrors({ spaceTypes, hazards, riskLevel })) {
+      const firstFail = (['spaceTypes', 'hazards', 'riskLevel'] as ClassificationField[]).find(
+        (f) => errors[f],
+      );
+      if (firstFail) setExpandedSection(firstFail);
+      setError('Some required sections are incomplete — they are highlighted below.');
+    }
+
     const result = attemptWizardNext(
       updatedJob,
       id,
@@ -73,6 +97,9 @@ export default function ClassificationScreen() {
     if (prev) router.push(jobStepPath(id, prev));
   };
 
+  const riskLabel =
+    RISK_LEVEL_OPTIONS.find((o) => o.id === riskLevel)?.label ?? 'Not selected';
+
   return (
     <WizardStepLayout
       title="Risk Assessment"
@@ -82,33 +109,56 @@ export default function ClassificationScreen() {
       onNext={handleNext}
     >
       <Text style={styles.hint}>
-        L101 paras 17–20: assess the space, contaminants, hazards from the work, and hazards from
-        outside the space. Examples include ducts, manholes, sewers, tanks, vessels, and silos.
+        Assess the space, contaminants, hazards from the work, and hazards from outside the space.
       </Text>
 
-      <MultiSelectChecklist
-        title="Space type (L101 examples)"
-        options={SPACE_TYPE_OPTIONS}
-        selected={spaceTypes}
-        onChange={(s) => setSpaceTypes(s as SpaceType[])}
-        disabled={readOnly}
-      />
+      <WizardAccordionSection
+        title="Space type"
+        summary={`${spaceTypes.length}/${SPACE_TYPE_OPTIONS.length} selected`}
+        complete={spaceTypes.length > 0}
+        hasError={showValidationErrors && fieldErrors.spaceTypes}
+        expanded={expandedSection === 'spaceTypes'}
+        onToggle={() => toggleSection('spaceTypes')}
+      >
+        <MultiSelectChecklist
+          options={SPACE_TYPE_OPTIONS}
+          selected={spaceTypes}
+          onChange={(s) => setSpaceTypes(s as SpaceType[])}
+          disabled={readOnly}
+        />
+      </WizardAccordionSection>
 
-      <MultiSelectChecklist
+      <WizardAccordionSection
         title="Supplementary hazards present or possible"
-        options={HAZARD_OPTIONS}
-        selected={hazards}
-        onChange={(s) => setHazards(s as HazardType[])}
-        disabled={readOnly}
-      />
+        summary={`${hazards.length}/${HAZARD_OPTIONS.length} selected`}
+        complete={hazards.length > 0}
+        hasError={showValidationErrors && fieldErrors.hazards}
+        expanded={expandedSection === 'hazards'}
+        onToggle={() => toggleSection('hazards')}
+      >
+        <MultiSelectChecklist
+          options={HAZARD_OPTIONS}
+          selected={hazards}
+          onChange={(s) => setHazards(s as HazardType[])}
+          disabled={readOnly}
+        />
+      </WizardAccordionSection>
 
-      <SingleSelectRadioGroup
+      <WizardAccordionSection
         title="Overall risk classification"
-        options={RISK_LEVEL_OPTIONS}
-        selected={riskLevel}
-        onChange={setRiskLevel}
-        disabled={readOnly}
-      />
+        summary={riskLabel}
+        complete={riskLevel !== null}
+        hasError={showValidationErrors && fieldErrors.riskLevel}
+        expanded={expandedSection === 'riskLevel'}
+        onToggle={() => toggleSection('riskLevel')}
+      >
+        <SingleSelectRadioGroup
+          options={RISK_LEVEL_OPTIONS}
+          selected={riskLevel}
+          onChange={setRiskLevel}
+          disabled={readOnly}
+        />
+      </WizardAccordionSection>
 
       <View>
         <Text style={styles.label}>Risk assessment notes</Text>
@@ -121,6 +171,12 @@ export default function ClassificationScreen() {
           editable={!readOnly}
         />
       </View>
+
+      {!readOnly ? (
+        <Pressable style={styles.mockBtn} onPress={() => mockFillClassification(id)}>
+          <Text style={styles.mockBtnText}>Mock fill classification</Text>
+        </Pressable>
+      ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </WizardStepLayout>
@@ -140,4 +196,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   error: { color: '#c00', fontSize: 14 },
+  mockBtn: {
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderStyle: 'dashed',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  mockBtnText: { fontSize: 14, color: '#666', fontWeight: '600' },
 });

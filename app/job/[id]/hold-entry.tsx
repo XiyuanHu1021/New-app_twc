@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import GasReadingRow from '../../../components/GasReadingRow';
 import HoldPointCard from '../../../components/HoldPointCard';
 import WizardStepLayout from '../../../components/WizardStepLayout';
@@ -55,26 +55,22 @@ export default function HoldEntryScreen() {
     updateJob(id, { status: 'active', permitStatus: 'active' });
   };
 
-  const handleNext = () => {
-    setError('');
-    goNext();
-  };
-
-  const handleBack = () => {
-    const prev = getPrevStepId('hold-entry');
-    if (prev) router.push(jobStepPath(id, prev));
-  };
-
   return (
     <WizardStepLayout
       title="Hold Point 2: Entry Authorisation"
       stepNumber={getStepNumber('hold-entry')}
       readOnly={readOnly}
-      onBack={handleBack}
-      onNext={handleNext}
+      onBack={() => {
+        const prev = getPrevStepId('hold-entry');
+        if (prev) router.push(jobStepPath(id, prev));
+      }}
+      onNext={() => {
+        setError('');
+        goNext();
+      }}
     >
       <Text style={styles.l101Note}>
-        L101 paras 138–139: client sign-off that pre-entry setup is complete and entry may proceed.
+        Client sign-off that pre-entry setup is complete and entry may proceed.
       </Text>
 
       <Text style={styles.sectionTitle}>Setup summary</Text>
@@ -95,10 +91,6 @@ export default function HoldEntryScreen() {
         </View>
       )}
 
-      <View style={styles.holdPointBanner}>
-        <Text style={styles.holdPointBannerText}>{hp.label}</Text>
-      </View>
-
       {canSendForApproval && !prerequisitesMet && (
         <View style={styles.warn}>
           <Text style={styles.warnText}>
@@ -111,19 +103,16 @@ export default function HoldEntryScreen() {
         <HoldPointCard
           holdPoint={hp}
           variant="contractor"
-          hideLabel
           readOnly={readOnly}
           prerequisitesMet={prerequisitesMet}
           onSubmitApproval={handleSubmitApproval}
           onResend={handleResend}
-          onMockApprove={!readOnly ? handleMockApprove : undefined}
           onApprove={() => {}}
           onReject={() => {}}
         />
       ) : (
         <HoldPointCard
           holdPoint={hp}
-          hideLabel
           readOnly={readOnly || hp.state !== 'pending'}
           onApprove={(name) => {
             approveHoldPoint(id, 'entry-authorisation', name);
@@ -144,6 +133,12 @@ export default function HoldEntryScreen() {
         </Text>
       ) : null}
 
+      {!readOnly && hp.state === 'pending' ? (
+        <Pressable style={styles.mockBtn} onPress={handleMockApprove}>
+          <Text style={styles.mockBtnText}>Mock approve</Text>
+        </Pressable>
+      ) : null}
+
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </WizardStepLayout>
   );
@@ -154,18 +149,19 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: '600', color: '#111', marginTop: 8 },
   checkItem: { fontSize: 14, color: '#444', paddingVertical: 2 },
   gasSection: { marginTop: 12 },
-  holdPointBanner: {
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    borderRadius: 8,
-    backgroundColor: '#fff',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginTop: 12,
-  },
-  holdPointBannerText: { fontSize: 14, fontWeight: '700', color: '#333' },
   warn: { backgroundColor: '#fff3e0', padding: 12, borderRadius: 8 },
   warnText: { color: '#e65100', fontSize: 13 },
   awaitingHint: { fontSize: 13, color: '#666', lineHeight: 18, marginTop: 4 },
+  mockBtn: {
+    backgroundColor: '#f5f5f5',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderStyle: 'dashed',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  mockBtnText: { fontSize: 14, color: '#666', fontWeight: '600' },
   error: { color: '#c00', fontSize: 14 },
 });

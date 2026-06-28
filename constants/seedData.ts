@@ -403,23 +403,23 @@ export type SetupChecklistKey =
 
 export const SETUP_CHECKLIST_SECTIONS = [
   {
-    title: 'Atmosphere (L101 para 82d)',
+    title: 'Atmosphere',
     keys: ['initialGasTestComplete', 'ventilationInPlace'] as SetupChecklistKey[],
   },
   {
-    title: 'Isolation & residues (L101 paras 82g–h)',
+    title: 'Isolation & residues',
     keys: ['isolationComplete', 'residuesRemoved'] as SetupChecklistKey[],
   },
   {
-    title: 'Access, communications & area (L101 paras 82c, 82n)',
+    title: 'Access, communications & area',
     keys: ['areaSetUp', 'accessEgressVerified', 'communicationTested'] as SetupChecklistKey[],
   },
   {
-    title: 'Fire, lighting & PPE (L101 paras 82k, 82o–p)',
+    title: 'Fire, lighting & PPE',
     keys: ['firePreventionChecked', 'lightingVerified', 'ppeRpeReady'] as SetupChecklistKey[],
   },
   {
-    title: 'Emergency & time limits (L101 paras 82s, 82t)',
+    title: 'Emergency & time limits',
     keys: ['rescueEquipmentReady', 'limitedTimeAgreed'] as SetupChecklistKey[],
   },
 ] as const;
@@ -470,7 +470,7 @@ export const APPROVAL_EMAIL_OPTIONS: ApprovalEmailOption[] = [
 
 export const WIZARD_STEPS = [
   { id: 'scope', label: 'Scope of Work', step: 1 },
-  { id: 'scope-entry', label: 'L101 Figure 1 & Entry Decision', step: 2 },
+  { id: 'scope-entry', label: 'Entry Decision', step: 2 },
   { id: 'classification', label: 'Risk Assessment', step: 3 },
   { id: 'documents', label: 'Safe System of Work', step: 4 },
   { id: 'competence', label: 'Competence & Supervision', step: 5 },
@@ -479,12 +479,11 @@ export const WIZARD_STEPS = [
   { id: 'setup', label: 'Pre-Entry Setup', step: 8 },
   { id: 'hold-entry', label: 'Hold Point 2: Entry Authorisation', step: 9 },
   { id: 'entry', label: 'Entry & Monitoring', step: 10 },
-  { id: 'rescue-confirmation', label: 'Emergency Rescue Confirmation', step: 11 },
-  { id: 'close', label: 'Cancel Permit & Handover', step: 12 },
+  { id: 'close', label: 'Cancel Permit & Handover', step: 11 },
 ] as const;
 
 export const HOLD_POINT_LABELS = {
-  'rams-approval': 'CLIENT HOLD POINT: RAMS / rescue / permit approval',
-  'entry-authorisation': 'CLIENT HOLD POINT: Permit issue / entry authorisation',
-  'completion-inspection': 'CLIENT HOLD POINT: Completion inspection',
+  'rams-approval': 'CLIENT HOLD POINT',
+  'entry-authorisation': 'CLIENT HOLD POINT',
+  'completion-inspection': 'CLIENT HOLD POINT',
 } as const;

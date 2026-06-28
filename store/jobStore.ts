@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import {
   CERTIFIED_PEOPLE,
   DEFAULT_SESSION_USER,
+  CLOSURE_CHECKLIST_OPTIONS,
   DOCUMENT_OPTIONS,
   HOLD_POINT_LABELS,
   ROLE_OPTIONS,
@@ -10,9 +11,9 @@ import {
   SETUP_CHECKLIST_OPTIONS,
   TRAINING_OPTIONS,
 } from '../constants/seedData';
-import type { SetupChecklistKey } from '../constants/seedData';
+import type { ClosureChecklistKey, SetupChecklistKey } from '../constants/seedData';
 import { getPermitElementForDocument } from '../constants/l101';
-import { CURRENT_SCHEMA_VERSION, migrateJobs } from '../services/migration';
+import { migrateJobs } from '../services/migration';
 import { saveJobs, loadJobs } from '../services/storage';
 import type {
   CompetenceRecord,
@@ -35,7 +36,10 @@ import type {
   StepOutcome,
 } from '../types';
 import { syncJobListStatus } from '../utils/jobStatus';
+import { getEntryStepMode } from '../utils/entrySession';
+import { createBaseJob } from '../utils/createJob';
 import { syncScopeConfinedSpace } from '../utils/l101';
+import { recommendScenarioRoute } from '../utils/scenario';
 import { createDefaultSetup, defaultSetupItem, isRescueSetupItem } from '../utils/setup';
 import { getStepIndex } from '../utils/wizard';
 
@@ -81,102 +85,16 @@ interface JobStore {
     furthestIndex: number,
   ) => void;
   mockRamsHoldPoint: (id: string) => void;
+  mockFillScope: (id: string) => void;
+  mockFillScopeEntry: (id: string) => void;
+  mockFillClassification: (id: string) => void;
+  mockSelectScenarioRoute: (id: string) => void;
+  mockRecordEntry: (id: string) => void;
+  mockCompleteClosure: (id: string) => void;
   mockSubmitAllDocuments: (id: string) => void;
   mockAssignCompetence: (id: string) => void;
   mockCompleteSetup: (id: string) => void;
   markJobComplete: (id: string) => void;
-}
-
-function createEmptyJob(
-  meta: Pick<Job, 'title' | 'location' | 'clientName' | 'contractorName'>,
-): Job {
-  const now = new Date().toISOString();
-  const holdPointIds = Object.keys(HOLD_POINT_LABELS) as HoldPointId[];
-
-  return {
-    id: randomUUID(),
-    ...meta,
-    status: 'draft',
-    permitStatus: 'draft',
-    currentStep: 'scope',
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-    stepOutcomes: {},
-    furthestStepIndex: 0,
-    createdAt: now,
-    updatedAt: now,
-    completedAt: null,
-    scope: {
-      workTypes: [],
-      isSubstantiallyEnclosed: null,
-      specifiedRisks: [],
-      workIntroducesSpecifiedRisk: null,
-      isConfinedSpace: null,
-      entryAvoidable: null,
-      noEntryMethods: [],
-      entryUnavoidableConfirmed: false,
-      preEntryGates: {
-        entryUnavoidable: false,
-        assessmentCompleted: false,
-        methodAcceptedByClient: false,
-        safeSystemOfWorkInPlace: false,
-        rescueArrangementsReady: false,
-      },
-    },
-    classification: {
-      spaceTypes: [],
-      hazards: [],
-      riskLevel: null,
-      notes: '',
-    },
-    documents: DOCUMENT_OPTIONS.map(
-      (doc): DocumentSubmission => ({
-        type: doc.id,
-        status: 'not-started',
-        notes: '',
-        updatedAt: null,
-        l101SectionRef: getPermitElementForDocument(doc.id)?.id,
-        approvalEmail: null,
-        uploadedFileName: null,
-      }),
-    ),
-    competence: {
-      trainingRecords: [],
-      roleAppointments: [],
-    },
-    scenarioRoutes: SCENARIO_ROUTE_OPTIONS.map((route) => ({
-      id: route.id,
-      label: route.label,
-      selected: false,
-    })),
-    holdPoints: holdPointIds.map(
-      (id): HoldPoint => ({
-        id,
-        label: HOLD_POINT_LABELS[id],
-        state: 'pending',
-        approverName: '',
-        approvedAt: null,
-        rejectionReason: '',
-        approvalEmail: null,
-        submittedAt: null,
-      }),
-    ),
-    setup: createDefaultSetup(),
-    entryLog: {
-      events: [],
-      gasReadings: [],
-      pendingRescueConfirmation: null,
-    },
-    closure: {
-      workCompleted: false,
-      areaLeftSafe: false,
-      equipmentRemoved: false,
-      isolationsRemoved: false,
-      handoverNotes: '',
-      closedBy: '',
-      closedAt: null,
-      closedBySignatureAdded: false,
-    },
-  };
 }
 
 async function persist(jobs: Job[]) {
@@ -201,7 +119,7 @@ export const useJobStore = create<JobStore>((set, get) => ({
   },
 
   createJob: (meta) => {
-    const job = createEmptyJob(meta);
+    const job = createBaseJob(meta);
     const jobs = [...get().jobs, job];
     set({ jobs });
     void persist(jobs);
@@ -572,6 +490,181 @@ export const useJobStore = create<JobStore>((set, get) => ({
         ),
         status: 'approved' as const,
         permitStatus: 'approved' as const,
+        updatedAt: now,
+      };
+    });
+    set({ jobs });
+    void persist(jobs);
+  },
+
+  mockFillScope: (id) => {
+    const jobs = get().jobs.map((job) => {
+      if (job.id !== id) return job;
+      return {
+        ...job,
+        scope: syncScopeConfinedSpace({
+          ...job.scope,
+          workTypes: ['inspection-only'],
+        }),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    set({ jobs });
+    void persist(jobs);
+  },
+
+  mockFillScopeEntry: (id) => {
+    const jobs = get().jobs.map((job) => {
+      if (job.id !== id) return job;
+      const scope = syncScopeConfinedSpace({
+        ...job.scope,
+        workTypes: ['inspection-only'],
+        isSubstantiallyEnclosed: true,
+        specifiedRisks: ['gas-fume-vapour-or-lack-of-oxygen'],
+        workIntroducesSpecifiedRisk: false,
+        entryAvoidable: false,
+        noEntryMethods: [],
+        entryUnavoidableConfirmed: true,
+        preEntryGates: {
+          entryUnavoidable: true,
+          assessmentCompleted: true,
+          methodAcceptedByClient: true,
+          safeSystemOfWorkInPlace: true,
+          rescueArrangementsReady: true,
+        },
+        figure1Confirmations: {
+          enclosure: true,
+          specifiedRisks: true,
+          workIntroducesRisk: true,
+          entryDecision: true,
+        },
+      });
+      return {
+        ...job,
+        scope,
+        status: 'in-progress' as const,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    set({ jobs });
+    void persist(jobs);
+  },
+
+  mockFillClassification: (id) => {
+    const jobs = get().jobs.map((job) =>
+      job.id === id
+        ? {
+            ...job,
+            classification: {
+              spaceTypes: ['tank' as const],
+              hazards: ['oxygen-deficiency' as const],
+              riskLevel: 'medium-risk' as const,
+              notes: job.classification.notes.trim() || 'Mock risk assessment complete.',
+            },
+            updatedAt: new Date().toISOString(),
+          }
+        : job,
+    );
+    set({ jobs });
+    void persist(jobs);
+  },
+
+  mockSelectScenarioRoute: (id) => {
+    const jobs = get().jobs.map((job) => {
+      if (job.id !== id) return job;
+      const routeId =
+        recommendScenarioRoute(job) ?? job.scenarioRoutes[0]?.id ?? ('A' as ScenarioRouteId);
+      const updated = {
+        ...job,
+        scenarioRoutes: job.scenarioRoutes.map((route) => ({
+          ...route,
+          selected: route.id === routeId,
+        })),
+        status: 'awaiting-approval' as const,
+        permitStatus: 'awaiting-approval' as const,
+        updatedAt: new Date().toISOString(),
+      };
+      return { ...updated, ...syncJobListStatus(updated) };
+    });
+    set({ jobs });
+    void persist(jobs);
+  },
+
+  mockRecordEntry: (id) => {
+    const job = get().jobs.find((j) => j.id === id);
+    if (!job) return;
+
+    const now = new Date().toISOString();
+    const personName = DEFAULT_SESSION_USER.name;
+    const supervisorName =
+      job.competence.roleAppointments.find((r) => r.role === 'confined-space-supervisor')
+        ?.personName || personName;
+    const mode = getEntryStepMode(job);
+
+    let eventType: EntryEvent['type'];
+    let statusPatch: Partial<Job> = {};
+
+    if (mode === 'first-visit') {
+      eventType = 'entry';
+      statusPatch = { status: 'active', permitStatus: 'active', currentStep: 'entry' };
+    } else if (mode === 'between-sessions') {
+      eventType = 're-entry';
+      statusPatch = { status: 'active', permitStatus: 'active', currentStep: 'entry' };
+    } else if (mode === 'active') {
+      eventType = 'exit';
+      statusPatch = { status: 'in-practical', permitStatus: 'active', currentStep: 'entry' };
+    } else {
+      return;
+    }
+
+    const event: EntryEvent = {
+      id: randomUUID(),
+      type: eventType,
+      timestamp: now,
+      personName,
+      supervisorName,
+      notes: 'Mock entry log',
+    };
+
+    const jobs = get().jobs.map((j) => {
+      if (j.id !== id) return j;
+      const updated = {
+        ...j,
+        ...statusPatch,
+        entryLog: {
+          ...j.entryLog,
+          events: [...j.entryLog.events, event],
+        },
+        updatedAt: now,
+      };
+      return { ...updated, ...syncJobListStatus(updated) };
+    });
+    set({ jobs });
+    void persist(jobs);
+  },
+
+  mockCompleteClosure: (id) => {
+    const now = new Date().toISOString();
+    const closedBy = DEFAULT_SESSION_USER.name;
+    const jobs = get().jobs.map((job) => {
+      if (job.id !== id) return job;
+      const closurePatch = CLOSURE_CHECKLIST_OPTIONS.reduce(
+        (acc, opt) => {
+          acc[opt.id as ClosureChecklistKey] = true;
+          return acc;
+        },
+        {} as Record<ClosureChecklistKey, boolean>,
+      );
+      return {
+        ...job,
+        closure: {
+          ...job.closure,
+          ...closurePatch,
+          handoverNotes: job.closure.handoverNotes.trim() || 'Mock handover complete.',
+          closedBy,
+          closedAt: now,
+          closedBySignatureAdded: true,
+        },
         updatedAt: now,
       };
     });

@@ -11,31 +11,22 @@ interface HoldPointCardProps {
   onReject: (approverName: string, reason: string) => void;
   onSubmitApproval?: (approvalEmail: string | null) => void;
   onResend?: () => void;
-  /** Contractor sends for approval; client approves/rejects on-site */
   variant?: 'contractor' | 'client';
   prerequisitesMet?: boolean;
   readOnly?: boolean;
-  /** Hide the card title when shown in an external banner */
-  hideLabel?: boolean;
-  onMockApprove?: () => void;
 }
 
 function cardColors(holdPoint: HoldPoint) {
   if (holdPoint.state === 'approved') {
-    return { borderColor: '#2e7d32', backgroundColor: '#e8f5e9' };
+    return { borderColor: '#2e7d32', backgroundColor: '#f1f8f4' };
   }
   if (holdPoint.state === 'rejected') {
     return { borderColor: '#c62828', backgroundColor: '#ffebee' };
   }
   if (holdPoint.submittedAt && holdPoint.approvalEmail) {
-    return { borderColor: '#f57c00', backgroundColor: '#fff3e0' };
+    return { borderColor: '#f57c00', backgroundColor: '#fff' };
   }
-  return { borderColor: '#ddd', backgroundColor: '#fafafa' };
-}
-
-function showHoldPointBadge(holdPoint: HoldPoint): boolean {
-  if (holdPoint.state === 'approved' || holdPoint.state === 'rejected') return true;
-  return Boolean(holdPoint.submittedAt && holdPoint.approvalEmail);
+  return { borderColor: '#e0e0e0', backgroundColor: '#fafafa' };
 }
 
 function displayStatus(holdPoint: HoldPoint): 'pending' | 'approved' | 'rejected' | null {
@@ -54,8 +45,6 @@ export default function HoldPointCard({
   variant = 'client',
   prerequisitesMet = true,
   readOnly = false,
-  hideLabel = false,
-  onMockApprove,
 }: HoldPointCardProps) {
   const isContractor = variant === 'contractor';
   const [mode, setMode] = useState<'idle' | 'approve' | 'reject'>('idle');
@@ -76,6 +65,7 @@ export default function HoldPointCard({
     holdPoint.state === 'pending' &&
     !holdPoint.submittedAt &&
     Boolean(onSubmitApproval);
+  const badgeStatus = displayStatus(holdPoint);
 
   const handleSubmitApproval = () => {
     if (!canSubmitRequest || submitting || !onSubmitApproval) return;
@@ -86,22 +76,25 @@ export default function HoldPointCard({
   };
 
   if (readOnly || holdPoint.state !== 'pending') {
-    const badgeStatus = displayStatus(holdPoint);
     return (
       <View style={[styles.card, { borderColor: colors.borderColor, backgroundColor: colors.backgroundColor }]}>
-        {!hideLabel ? <Text style={styles.label}>{holdPoint.label}</Text> : null}
-        {badgeStatus ? <StatusBadge status={badgeStatus} /> : null}
+        <View style={styles.titleRow}>
+          <Text style={styles.label}>{holdPoint.label}</Text>
+          {badgeStatus ? <StatusBadge status={badgeStatus} /> : null}
+        </View>
         {holdPoint.approvalEmail && holdPoint.submittedAt ? (
           <Text style={styles.meta}>Sent to {holdPoint.approvalEmail}</Text>
         ) : null}
         {holdPoint.approverName ? (
-          <Text style={styles.meta}>By: {holdPoint.approverName}</Text>
+          <Text style={styles.meta}>Approved by {holdPoint.approverName}</Text>
         ) : null}
         {holdPoint.approvedAt ? (
           <Text style={styles.meta}>{new Date(holdPoint.approvedAt).toLocaleString()}</Text>
         ) : null}
         {holdPoint.rejectionReason ? (
-          <Text style={styles.rejectReason}>Reason: {holdPoint.rejectionReason}</Text>
+          <View style={styles.insetPanel}>
+            <Text style={styles.rejectReason}>{holdPoint.rejectionReason}</Text>
+          </View>
         ) : null}
       </View>
     );
@@ -109,37 +102,30 @@ export default function HoldPointCard({
 
   return (
     <View style={[styles.card, { borderColor: colors.borderColor, backgroundColor: colors.backgroundColor }]}>
-      {!hideLabel ? <Text style={styles.label}>{holdPoint.label}</Text> : null}
-      {showHoldPointBadge(holdPoint) && displayStatus(holdPoint) ? (
-        <StatusBadge status={displayStatus(holdPoint)!} />
-      ) : null}
+      <View style={styles.titleRow}>
+        <Text style={styles.label}>{holdPoint.label}</Text>
+        {badgeStatus ? <StatusBadge status={badgeStatus} /> : null}
+      </View>
 
       {canSubmitRequest ? (
-        <>
-          <ApprovalRequestSection
-            approvalEmail={approvalEmail}
-            onApprovalEmailChange={setApprovalEmail}
-            onSubmit={handleSubmitApproval}
-            canSubmit={prerequisitesMet}
-            submitting={submitting}
-          />
-          {onMockApprove ? (
-            <Pressable style={styles.mockBtn} onPress={onMockApprove}>
-              <Text style={styles.mockBtnText}>Mock approve</Text>
-            </Pressable>
-          ) : null}
-        </>
+        <ApprovalRequestSection
+          approvalEmail={approvalEmail}
+          onApprovalEmailChange={setApprovalEmail}
+          onSubmit={handleSubmitApproval}
+          canSubmit={prerequisitesMet}
+          submitting={submitting}
+        />
       ) : null}
 
       {awaitingClient ? (
-        <>
+        <View style={styles.pendingPanel}>
           <Text style={styles.sentMeta}>Sent to {holdPoint.approvalEmail}</Text>
           <Text style={styles.awaitingHint}>
             {isContractor
               ? 'Awaiting client approval. You will be notified when sign-off is received.'
               : 'Awaiting client approval. Approve or reject once sign-off is received.'}
           </Text>
-        </>
+        </View>
       ) : null}
 
       {isContractor && awaitingClient && !readOnly && onResend ? (
@@ -195,15 +181,32 @@ export default function HoldPointCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderRadius: 8,
-    padding: 12,
+    padding: 14,
+    gap: 10,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: 8,
   },
-  label: { fontSize: 14, fontWeight: '600', color: '#333' },
-  meta: { fontSize: 13, color: '#666' },
-  awaitingHint: { fontSize: 12, color: '#e65100', lineHeight: 16 },
-  sentMeta: { fontSize: 11, color: '#e65100', fontWeight: '600' },
+  label: { fontSize: 14, fontWeight: '700', color: '#333', flex: 1 },
+  meta: { fontSize: 13, color: '#444' },
+  pendingPanel: {
+    backgroundColor: '#fff8e1',
+    borderRadius: 6,
+    padding: 10,
+    gap: 4,
+  },
+  awaitingHint: { fontSize: 12, color: '#666', lineHeight: 16 },
+  sentMeta: { fontSize: 13, color: '#444', fontWeight: '600' },
+  insetPanel: {
+    backgroundColor: '#ffebee',
+    borderRadius: 6,
+    padding: 10,
+  },
   rejectReason: { fontSize: 13, color: '#c62828' },
   resendBtn: {
     alignSelf: 'flex-start',
@@ -236,16 +239,6 @@ const styles = StyleSheet.create({
   },
   rejectBtnText: { color: '#c62828', fontWeight: '600' },
   rejectForm: { gap: 8, marginTop: 4 },
-  mockBtn: {
-    backgroundColor: '#f5f5f5',
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderStyle: 'dashed',
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  mockBtnText: { fontSize: 14, color: '#666', fontWeight: '600' },
   input: {
     borderWidth: 1,
     borderColor: '#ccc',

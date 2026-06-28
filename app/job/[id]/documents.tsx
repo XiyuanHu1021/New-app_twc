@@ -42,21 +42,13 @@ export default function DocumentsScreen() {
       onNext={handleNext}
     >
       <Text style={styles.hint}>
-        L101 para 80: the safe system of work should be in writing. Upload each item, then tap
-        Upload each item, then tap Send to approve. With an approver email, status becomes Pending
-        (amber); without, Accepted (green).
+        Upload each document for the safe system of work, then tap Submit on each card.
       </Text>
 
       <Text style={styles.summary}>
         {uploadedCount} of {job.documents.length} uploaded · {acceptedCount} accepted ·{' '}
         {pendingCount} pending approval
       </Text>
-
-      {!readOnly ? (
-        <Pressable style={styles.mockBtn} onPress={() => mockSubmitAllDocuments(id)}>
-          <Text style={styles.mockBtnText}>Mock submit all</Text>
-        </Pressable>
-      ) : null}
 
       {L101_PERMIT_ELEMENTS.map((group) => {
         const docsInGroup = DOCUMENT_OPTIONS.filter((opt) => group.documentTypes.includes(opt.id));
@@ -91,6 +83,12 @@ export default function DocumentsScreen() {
           </View>
         );
       })}
+
+      {!readOnly ? (
+        <Pressable style={styles.mockBtn} onPress={() => mockSubmitAllDocuments(id)}>
+          <Text style={styles.mockBtnText}>Mock submit all</Text>
+        </Pressable>
+      ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </WizardStepLayout>

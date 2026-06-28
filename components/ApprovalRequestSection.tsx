@@ -45,7 +45,12 @@ export default function ApprovalRequestSection({
 
   return (
     <View style={styles.section}>
-      <Text style={styles.fieldLabel}>Approver email</Text>
+      <View style={styles.labelRow}>
+        <Text style={styles.fieldLabel}>Approver email</Text>
+        <View style={styles.optionalBadge}>
+          <Text style={styles.optionalBadgeText}>Optional</Text>
+        </View>
+      </View>
       <TextInput
         style={styles.emailInput}
         placeholder="Enter email"
@@ -71,7 +76,7 @@ export default function ApprovalRequestSection({
           <ActivityIndicator color="#0066cc" />
         ) : (
           <Text style={[styles.submitBtnText, !canSubmit && styles.submitBtnTextDisabled]}>
-            Send to approve
+            Submit
           </Text>
         )}
       </Pressable>
@@ -97,7 +102,15 @@ export default function ApprovalRequestSection({
 
 const styles = StyleSheet.create({
   section: { gap: 6 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   fieldLabel: { fontSize: 12, fontWeight: '600', color: '#777' },
+  optionalBadge: {
+    backgroundColor: '#f0f0f0',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  optionalBadgeText: { fontSize: 10, color: '#888', fontWeight: '600' },
   emailInput: {
     borderWidth: 1,
     borderColor: '#e8e8e8',
@@ -122,19 +135,19 @@ const styles = StyleSheet.create({
   dropdownTriggerText: { fontSize: 13, color: '#666', flex: 1 },
   dropdownChevron: { fontSize: 11, color: '#999', marginLeft: 6 },
   submitBtn: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: '#0066cc',
+    alignSelf: 'stretch',
+    backgroundColor: '#0066cc',
     borderRadius: 6,
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 14,
-    minHeight: 36,
+    minHeight: 40,
     justifyContent: 'center',
+    alignItems: 'center',
   },
-  submitBtnDisabled: { borderColor: '#ccc' },
-  submitBtnText: { fontSize: 14, fontWeight: '600', color: '#0066cc' },
-  submitBtnTextDisabled: { color: '#aaa' },
-  sentMeta: { fontSize: 11, color: '#e65100', fontWeight: '600' },
+  submitBtnDisabled: { backgroundColor: '#ccc' },
+  submitBtnText: { fontSize: 14, fontWeight: '600', color: '#fff' },
+  submitBtnTextDisabled: { color: '#eee' },
+  sentMeta: { fontSize: 13, color: '#444', fontWeight: '600' },
   drawerOption: {
     paddingVertical: 12,
     borderBottomWidth: 1,

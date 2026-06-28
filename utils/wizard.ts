@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { CLOSURE_CHECKLIST_OPTIONS, WIZARD_STEPS } from '../constants/seedData';
 import type { ClosureChecklistKey } from '../constants/seedData';
 import { deriveConfinedSpaceStatus, isFigure1Complete } from './l101';
-import { isPendingRescueConfirmationComplete } from './rescueConfirmation';
 import { isSetupChecklistComplete } from './setup';
 import type { Job, JobStatus, StepDisplayState, StepOutcome } from '../types';
 
@@ -45,7 +44,6 @@ const GATED_STEP_IDS = new Set([
   'hold-rams',
   'setup',
   'hold-entry',
-  'rescue-confirmation',
   'close',
 ]);
 
@@ -71,8 +69,6 @@ export function isStepRequirementsMet(job: Job, stepId: string): boolean {
       return job.holdPoints.find((h) => h.id === 'entry-authorisation')?.state === 'approved';
     case 'entry':
       return job.entryLog.events.some((e) => e.type === 'entry');
-    case 'rescue-confirmation':
-      return isPendingRescueConfirmationComplete(job.entryLog.pendingRescueConfirmation);
     case 'close':
       return isCloseComplete(job);
     default:
@@ -176,11 +172,6 @@ export function getStepLeaveGateError(job: Job, stepId: string): string | null {
       }
       return null;
     }
-    case 'rescue-confirmation':
-      if (!isPendingRescueConfirmationComplete(job.entryLog.pendingRescueConfirmation)) {
-        return 'Complete emergency rescue confirmation before you can continue.';
-      }
-      return null;
     case 'close':
       if (!isCloseComplete(job)) {
         return 'Complete the closure checklist and sign to close the permit.';
@@ -212,14 +203,9 @@ export function getStepEnterGateError(job: Job, targetStepId: string): string | 
         return 'Complete Hold Point 2 (Step 9) before entry.';
       }
       return null;
-    case 'rescue-confirmation':
-      if (!isStepRequirementsMet(job, 'hold-entry')) {
-        return 'Complete Hold Point 2 (Step 9) before rescue confirmation.';
-      }
-      return null;
     case 'close':
-      if (!isStepRequirementsMet(job, 'rescue-confirmation')) {
-        return 'Complete emergency rescue confirmation (Step 11) before closing the permit.';
+      if (!isStepRequirementsMet(job, 'entry')) {
+        return 'Record at least one entry before closing the permit.';
       }
       return null;
     default:
@@ -333,4 +319,21 @@ export function formatDate(iso: string): string {
   } catch {
     return iso;
   }
+}
+
+const PRE_ENTRY_STEP_IDS = [
+  'scope',
+  'scope-entry',
+  'classification',
+  'documents',
+  'competence',
+  'scenario',
+  'hold-rams',
+  'setup',
+  'hold-entry',
+] as const;
+
+/** True when wizard steps 1–9 are all satisfied (ready for entry). */
+export function isPreEntryWizardComplete(job: Job): boolean {
+  return PRE_ENTRY_STEP_IDS.every((id) => isStepRequirementsMet(job, id));
 }

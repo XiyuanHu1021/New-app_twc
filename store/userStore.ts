@@ -1,30 +1,59 @@
 import { create } from 'zustand';
-import { DEFAULT_SESSION_USER } from '../constants/seedData';
+import { validateMockLogin } from '../constants/mockAuth';
 import { loadSession, saveSession, type UserSession } from '../services/userStorage';
 
+const GUEST_USER: UserSession = {
+  id: '',
+  name: '',
+  email: '',
+  profileImageUri: null,
+};
+
 function mergeSession(saved: UserSession | null): UserSession {
-  if (!saved) return { ...DEFAULT_SESSION_USER };
+  if (!saved) return { ...GUEST_USER };
   return {
-    ...DEFAULT_SESSION_USER,
-    ...saved,
-    email: saved.email ?? DEFAULT_SESSION_USER.email,
-    profileImageUri: saved.profileImageUri ?? DEFAULT_SESSION_USER.profileImageUri,
+    ...GUEST_USER,
+    passwordUpdatedAt: saved.passwordUpdatedAt ?? null,
   };
 }
 
 interface UserStore {
   currentUser: UserSession;
+  isAuthenticated: boolean;
   isHydrated: boolean;
   hydrate: () => Promise<void>;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
   resetPassword: (newPassword: string) => Promise<void>;
 }
 
 export const useUserStore = create<UserStore>((set, get) => ({
-  currentUser: mergeSession(null),
+  currentUser: { ...GUEST_USER },
+  isAuthenticated: false,
   isHydrated: false,
   hydrate: async () => {
     const saved = await loadSession();
-    set({ currentUser: mergeSession(saved), isHydrated: true });
+    set({
+      currentUser: mergeSession(saved),
+      isAuthenticated: false,
+      isHydrated: true,
+    });
+  },
+  login: async (email, password) => {
+    const profile = validateMockLogin(email, password);
+    if (!profile) {
+      return { ok: false, error: 'Invalid email or password.' };
+    }
+    const saved = await loadSession();
+    const session: UserSession = {
+      ...profile,
+      passwordUpdatedAt: saved?.passwordUpdatedAt ?? null,
+    };
+    set({ currentUser: session, isAuthenticated: true });
+    return { ok: true };
+  },
+  logout: async () => {
+    set({ currentUser: { ...GUEST_USER }, isAuthenticated: false });
   },
   resetPassword: async (_newPassword) => {
     const session: UserSession = {

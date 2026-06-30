@@ -14,6 +14,7 @@ import { defaultSetupItem, isRescueSetupItem } from '../utils/setup';
 import { getStepIndex } from '../utils/wizard';
 
 const now = Date.now();
+const justNow = () => new Date().toISOString();
 const hoursAgo = (h: number) => new Date(now - h * 60 * 60 * 1000).toISOString();
 const minutesAgo = (m: number) => new Date(now - m * 60 * 1000).toISOString();
 const daysAgo = (d: number) => new Date(now - d * 24 * 60 * 60 * 1000).toISOString();
@@ -314,7 +315,7 @@ export function buildDemoJobs(): Job[] {
         location: 'North refinery, Tank farm',
       }),
     ),
-    [entryEvent('entry', hoursAgo(1.2), 'James Chen')],
+    [entryEvent('entry', justNow(), 'James Chen')],
     'active',
   );
 
@@ -330,7 +331,7 @@ export function buildDemoJobs(): Job[] {
     [
       entryEvent('entry', hoursAgo(3), 'Sarah Mitchell'),
       entryEvent('exit', hoursAgo(2.5), 'Sarah Mitchell'),
-      entryEvent('re-entry', minutesAgo(23), 'Sarah Mitchell'),
+      entryEvent('re-entry', justNow(), 'Sarah Mitchell'),
     ],
     'active',
   );

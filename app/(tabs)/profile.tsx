@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +16,7 @@ type ProfileTab = 'account' | 'history';
 export default function ProfileScreen() {
   const user = useCurrentUser();
   const resetPassword = useUserStore((s) => s.resetPassword);
+  const logout = useUserStore((s) => s.logout);
   const jobs = useJobStore((s) => s.jobs);
   const historyJobs = jobs.filter(isHistoryJob);
   const [activeTab, setActiveTab] = useState<ProfileTab>('account');
@@ -24,6 +26,11 @@ export default function ProfileScreen() {
     await resetPassword(newPassword);
     setResetVisible(false);
     Alert.alert('Password updated', 'Your password has been reset successfully.');
+  };
+
+  const handleSignOut = async () => {
+    await logout();
+    router.replace('/login');
   };
 
   return (
@@ -88,6 +95,17 @@ export default function ProfileScreen() {
               <View style={styles.actionText}>
                 <Text style={styles.actionTitle}>Reset password</Text>
                 <Text style={styles.actionHint}>Update your sign-in password</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#bbb" />
+            </Pressable>
+
+            <Pressable style={styles.signOutRow} onPress={() => void handleSignOut()}>
+              <View style={styles.signOutIcon}>
+                <Ionicons name="log-out-outline" size={20} color="#c62828" />
+              </View>
+              <View style={styles.actionText}>
+                <Text style={styles.signOutTitle}>Sign out</Text>
+                <Text style={styles.actionHint}>Return to the login screen</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#bbb" />
             </Pressable>
@@ -178,6 +196,25 @@ const styles = StyleSheet.create({
   actionText: { flex: 1, gap: 2 },
   actionTitle: { fontSize: 15, fontWeight: '600', color: '#111' },
   actionHint: { fontSize: 13, color: '#888' },
+  signOutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#ffcdd2',
+    borderRadius: 8,
+    padding: 14,
+    gap: 12,
+    backgroundColor: '#fff',
+  },
+  signOutIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#ffebee',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signOutTitle: { fontSize: 15, fontWeight: '600', color: '#c62828' },
   sectionHint: { fontSize: 13, color: '#888' },
   jobList: { gap: 10 },
   empty: { fontSize: 14, color: '#888', textAlign: 'center', marginTop: 8 },
